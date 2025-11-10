@@ -1,7 +1,7 @@
 {
-  "timestamp": "2025-10-14T00:30:30.236340",
+  "timestamp": "2025-10-22T13:59:10.311329",
   "config": {
-    "run_mode": "test",
+    "run_mode": "prod",
     "train_side": "prey",
     "train_algo": "SAC",
     "opponent_config": {
@@ -22,25 +22,13 @@
     "seed": null,
     "notes": "",
     "env_config": {
-      "action_space": {
-        "dtype": "float32",
-        "high": 1.0,
-        "low": -1.0,
-        "shape": [
-          2
-        ],
-        "type": "Box"
-      },
       "environment": {
-        "evader_speed": 0.01,
-        "local_ratio": 0.5,
-        "max_cycles": 500,
-        "n_evaders": 90,
-        "n_obstacles": 2,
-        "n_poisons": 10,
-        "n_predators": 5,
-        "n_preys": 10,
         "name": "waterworld_v4",
+        "n_predators": 3,
+        "n_preys": 3,
+        "n_evaders": 90,
+        "n_poisons": 10,
+        "n_obstacles": 2,
         "obstacle_coord": [
           [
             0.2,
@@ -51,21 +39,33 @@
             0.2
           ]
         ],
-        "poison_speed": 0.01,
-        "predator_speed": 0.06,
-        "prey_speed": 0.001,
-        "render_mode": null,
-        "sensor_range": 0.8,
+        "predator_speed": 0.2,
+        "prey_speed": 0.2,
+        "evader_speed": 0.1,
+        "poison_speed": 0.1,
+        "sensor_range": 0.3,
+        "thrust_penalty": -0.1,
+        "local_ratio": 1.0,
+        "max_cycles": 500,
         "static_food": true,
         "static_poison": true,
-        "thrust_penalty": 0.0
+        "render_mode": null
       },
       "observation_space": {
-        "dtype": "float32",
+        "type": "Box",
         "shape": [
           212
         ],
-        "type": "Box"
+        "dtype": "float32"
+      },
+      "action_space": {
+        "type": "Box",
+        "shape": [
+          2
+        ],
+        "low": -1.0,
+        "high": 1.0,
+        "dtype": "float32"
       }
     },
     "algo_config": {
@@ -105,11 +105,11 @@
       "seed": null
     },
     "training_config": {
-      "total_timesteps": 500,
-      "n_envs": 4,
-      "eval_freq": 500,
-      "checkpoint_freq": 500,
-      "n_eval_episodes": 2,
+      "total_timesteps": 1000000,
+      "n_envs": 8,
+      "eval_freq": 100000,
+      "checkpoint_freq": 100000,
+      "n_eval_episodes": 20,
       "save_checkpoints": true,
       "save_final_model": true,
       "tensorboard_enabled": true,
@@ -119,23 +119,15 @@
       "check_freeze": false
     },
     "mode_config": {
-      "total_timesteps": 500,
-      "n_envs": 4,
-      "n_eval_episodes": 2,
+      "total_timesteps": 1000000,
+      "n_envs": 8,
+      "n_eval_episodes": 20,
       "save_checkpoints": true,
-      "save_final_model": true,
-      "checkpoint_freq": 500,
-      "eval_freq": 500,
+      "checkpoint_freq": 100000,
+      "eval_freq": 100000,
       "tensorboard_enabled": true,
       "log_level": "INFO",
-      "verbose": 1,
-      "output_base_dir": "test_outputs",
-      "clear_on_start": true,
-      "auto_cleanup": false,
-      "filename_prefix": "TEST_",
-      "deterministic_eval": true,
-      "seed": 42,
-      "require_confirmation": false
+      "verbose": 1
     }
   }
 }

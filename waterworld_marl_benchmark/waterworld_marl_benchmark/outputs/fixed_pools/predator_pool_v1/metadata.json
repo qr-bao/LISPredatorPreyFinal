@@ -6,9 +6,9 @@
       "name": "PPO_predator_v1",
       "path": "PPO_predator_v1.zip",
       "algorithm": "PPO",
-      "training_steps": 500,
+      "training_steps": 1000000,
       "trained_against": "MIX_prey_pool_v1",
-      "added_at": "2025-10-13T21:03:13.317365",
+      "added_at": "2025-10-15T21:15:16.538011",
       "eval_metrics": {}
     },
     {
@@ -24,18 +24,18 @@
       "name": "SAC_predator_v1",
       "path": "SAC_predator_v1.zip",
       "algorithm": "SAC",
-      "training_steps": 500,
+      "training_steps": 1000000,
       "trained_against": "MIX_prey_pool_v1",
-      "added_at": "2025-10-13T21:09:25.023427",
+      "added_at": "2025-10-16T04:25:19.866964",
       "eval_metrics": {}
     },
     {
       "name": "TD3_predator_v1",
       "path": "TD3_predator_v1.zip",
       "algorithm": "TD3",
-      "training_steps": 500,
+      "training_steps": 1000000,
       "trained_against": "MIX_prey_pool_v1",
-      "added_at": "2025-10-13T21:12:31.227959",
+      "added_at": "2025-10-16T07:49:51.709264",
       "eval_metrics": {}
     }
   ]

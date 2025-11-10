@@ -5,14 +5,14 @@
   "train_algo": "TD3",
   "version": "v7",
   "generation": 7,
-  "run_mode": "test",
+  "run_mode": "prod",
   "opponent": "MIX_predator_pool_v1",
   "training_config": {
-    "total_timesteps": 500,
-    "n_envs": 4,
-    "eval_freq": 500,
-    "checkpoint_freq": 500,
-    "n_eval_episodes": 2,
+    "total_timesteps": 1000000,
+    "n_envs": 8,
+    "eval_freq": 100000,
+    "checkpoint_freq": 100000,
+    "n_eval_episodes": 20,
     "save_checkpoints": true,
     "save_final_model": true,
     "tensorboard_enabled": true,
@@ -21,8 +21,8 @@
     "show_progress": true,
     "check_freeze": false
   },
-  "training_time_seconds": 76.74661302566528,
-  "final_model_path": "outputs/saved_models/stage1.3_coevolution/Gen_7/TD3_prey_v7_vs_MIX_predator_pool_v1_20251013_225814.zip",
+  "training_time_seconds": 10720.415118932724,
+  "final_model_path": "outputs/saved_models/stage1.3_coevolution/Gen_7/TD3_prey_v7_vs_MIX_predator_pool_v1_20251020_035802.zip",
   "notes": "",
-  "saved_at": "2025-10-13T22:58:14.318742"
+  "saved_at": "2025-10-20T03:58:02.345532"
 }

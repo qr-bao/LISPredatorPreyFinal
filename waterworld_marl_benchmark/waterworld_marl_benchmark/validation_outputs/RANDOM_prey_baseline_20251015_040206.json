@@ -1,0 +1,15 @@
+{
+  "algorithm": "RANDOM",
+  "train_side": "prey",
+  "env_config": "waterworld_fast",
+  "n_episodes": 20,
+  "timestamp": "20251015_040206",
+  "metrics": {
+    "episode_return_mean": 9.947660446166992,
+    "episode_return_std": 8.989526748657227,
+    "episode_return_max": 26.26584815979004,
+    "episode_return_min": -1.7294907569885254,
+    "episode_length_mean": 501.0,
+    "n_episodes": 20
+  }
+}

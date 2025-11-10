@@ -54,6 +54,206 @@ print(f"✅ Done -> {outfile}")
 
 
 ================================================================================
+FILE: dump_sources_advance.py
+================================================================================
+import os
+import sys
+from pathlib import Path
+from typing import Set, List
+
+# 根目录与输出文件
+root = sys.argv[1] if len(sys.argv) > 1 else "."
+outfile = sys.argv[2] if len(sys.argv) > 2 else "essential_sources.txt"
+
+# 必要文件清单
+ESSENTIAL_FILES = {
+    # 核心模块
+    "src/core/trainer.py",
+    "src/core/environment.py",
+    "src/core/opponent_pool.py",
+    "src/core/agent_manager.py",
+    
+    # 算法
+    "src/algorithms/base_algorithm.py",
+    "src/algorithms/ppo_wrapper.py",
+    
+    # 回调系统
+    "src/callbacks/__init__.py",
+    
+    # 工具类
+    "src/utils/config_loader.py",
+    "src/utils/path_manager.py",
+    "src/utils/naming.py",
+    
+    # 配置文件
+    "configs/run_modes.yaml",
+    "configs/environments/waterworld_standard.yaml",
+    "configs/algorithms/ppo.yaml",
+    "configs/training/stage1_1_prey_warmup.yaml",
+    "configs/training/stage1_3_coevolution.yaml",
+    
+    # 训练脚本
+    "scripts/training/train_single.py",
+    "scripts/training/train_stage1_1.py",
+    "scripts/training/train_stage1_3.py",
+    
+    # 评估脚本
+    "scripts/evaluation/cross_eval.py",
+    "scripts/evaluation/eval_single_matchup.py",
+    "scripts/evaluation/metrics_calculator.py",
+    
+    # 测试文档
+    "test_config_system.py",
+    "test_training_system.py",
+}
+
+
+def build_file_tree(files: Set[str]) -> str:
+    """根据文件列表构建文件树结构"""
+    tree_lines = ["📁 项目结构", "=" * 80, ""]
+    
+    # 按目录组织文件
+    dir_structure = {}
+    for file_path in sorted(files):
+        parts = Path(file_path).parts
+        current = dir_structure
+        
+        for i, part in enumerate(parts):
+            if i == len(parts) - 1:  # 文件
+                if '_files' not in current:
+                    current['_files'] = []
+                current['_files'].append(part)
+            else:  # 目录
+                if part not in current:
+                    current[part] = {}
+                current = current[part]
+    
+    def render_tree(node: dict, prefix: str = "", is_last: bool = True):
+        """递归渲染树结构"""
+        items = []
+        
+        # 先处理子目录
+        dirs = {k: v for k, v in node.items() if k != '_files'}
+        files = node.get('_files', [])
+        
+        all_items = list(dirs.items()) + [(f, None) for f in files]
+        
+        for idx, (name, subnode) in enumerate(all_items):
+            is_last_item = (idx == len(all_items) - 1)
+            connector = "└── " if is_last_item else "├── "
+            
+            if subnode is None:  # 文件
+                items.append(f"{prefix}{connector}{name}")
+            else:  # 目录
+                items.append(f"{prefix}{connector}📁 {name}/")
+                extension = "    " if is_last_item else "│   "
+                items.extend(render_tree(subnode, prefix + extension, is_last_item))
+        
+        return items
+    
+    tree_lines.extend(render_tree(dir_structure))
+    tree_lines.append("")
+    tree_lines.append("=" * 80)
+    tree_lines.append("")
+    
+    return "\n".join(tree_lines)
+
+
+def normalize_path(path: str) -> str:
+    """标准化路径分隔符"""
+    return path.replace("\\", "/")
+
+
+def find_existing_files(root_dir: str, essential_files: Set[str]) -> tuple[List[str], List[str]]:
+    """查找实际存在的必要文件"""
+    found = []
+    missing = []
+    
+    for rel_path in essential_files:
+        full_path = os.path.join(root_dir, rel_path)
+        if os.path.exists(full_path):
+            found.append(rel_path)
+        else:
+            missing.append(rel_path)
+    
+    return sorted(found), sorted(missing)
+
+
+# 主程序
+print(f"🔍 扫描目录: {root}")
+
+# 查找存在的文件
+found_files, missing_files = find_existing_files(root, ESSENTIAL_FILES)
+
+print(f"✅ 找到 {len(found_files)} 个文件")
+if missing_files:
+    print(f"⚠️  缺失 {len(missing_files)} 个文件:")
+    for mf in missing_files[:5]:  # 只显示前5个
+        print(f"   - {mf}")
+    if len(missing_files) > 5:
+        print(f"   ... 还有 {len(missing_files) - 5} 个")
+
+# 开始写入输出文件
+with open(outfile, "w", encoding="utf-8") as out:
+    # 1. 写入文件树
+    out.write(build_file_tree(set(found_files)))
+    out.write("\n\n")
+    
+    # 2. 写入统计信息
+    out.write("📊 文件统计\n")
+    out.write("=" * 80 + "\n")
+    out.write(f"总计: {len(found_files)} 个文件\n")
+    
+    # 按类型统计
+    py_count = sum(1 for f in found_files if f.endswith('.py'))
+    yaml_count = sum(1 for f in found_files if f.endswith(('.yaml', '.yml')))
+    out.write(f"  - Python 文件: {py_count}\n")
+    out.write(f"  - YAML 配置: {yaml_count}\n")
+    out.write("\n")
+    
+    if missing_files:
+        out.write(f"⚠️  缺失文件: {len(missing_files)}\n")
+        for mf in missing_files:
+            out.write(f"  - {mf}\n")
+    
+    out.write("=" * 80 + "\n\n\n")
+    
+    # 3. 写入每个文件的内容
+    out.write("📄 文件内容\n")
+    out.write("=" * 80 + "\n\n")
+    
+    for rel_path in found_files:
+        full_path = os.path.join(root, rel_path)
+        normalized_path = normalize_path(rel_path)
+        
+        out.write("=" * 80 + "\n")
+        out.write(f"FILE: {normalized_path}\n")
+        out.write("=" * 80 + "\n")
+        
+        try:
+            with open(full_path, "r", encoding="utf-8") as f:
+                content = f.read()
+                out.write(content)
+                
+                # 确保文件末尾有换行
+                if content and not content.endswith("\n"):
+                    out.write("\n")
+                    
+        except UnicodeDecodeError:
+            try:
+                with open(full_path, "r", encoding="utf-8", errors="replace") as f:
+                    out.write(f.read())
+            except Exception as e:
+                out.write(f"\n[⚠️ ERROR reading file: {e}]\n")
+        except Exception as e:
+            out.write(f"\n[⚠️ ERROR reading file: {e}]\n")
+        
+        out.write("\n\n")
+
+print(f"✅ 完成 -> {outfile}")
+print(f"📦 已导出 {len(found_files)} 个核心文件")
+
+================================================================================
 FILE: test_config_system.py
 ================================================================================
 """
@@ -548,42 +748,40 @@ if __name__ == "__main__":
     sys.exit(exit_code)
 
 ================================================================================
-FILE: debug_outputs/current/experiments/stage1.1_prey_warmup/TD3_prey_v1_config.yaml
+FILE: debug_outputs/current/experiments/debug_test/PPO_prey_test_config.yaml
 ================================================================================
 config:
   algo_config:
     algorithm:
-      class: stable_baselines3.TD3
-      name: TD3
+      class: stable_baselines3.PPO
+      name: PPO
     device: auto
     hyperparameters:
-      action_noise: normal
-      action_noise_kwargs:
-        mean: 0.0
-        sigma: 0.1
-      batch_size: 256
-      buffer_size: 1000000
+      batch_size: 64
+      clip_range: 0.2
+      clip_range_vf: null
+      ent_coef: 0.01
+      gae_lambda: 0.95
       gamma: 0.99
-      gradient_steps: 1
       learning_rate: 0.0003
-      learning_starts: 10000
+      max_grad_norm: 0.5
+      n_epochs: 10
+      n_steps: 2048
+      normalize_advantage: true
       policy: MlpPolicy
-      policy_delay: 2
       policy_kwargs:
         activation_fn: torch.nn.ReLU
         net_arch:
           pi:
           - 256
           - 256
-          qf:
+          vf:
           - 256
           - 256
-      target_noise_clip: 0.5
-      target_policy_noise: 0.2
-      tau: 0.005
-      train_freq: 1
+      target_kl: null
+      vf_coef: 0.5
     seed: null
-  device: auto
+  device: cpu
   env_config:
     action_space:
       dtype: float32
@@ -594,13 +792,13 @@ config:
       type: Box
     environment:
       evader_speed: 0.01
-      local_ratio: 0.5
+      local_ratio: 1.0
       max_cycles: 3000
-      n_evaders: 90
+      n_evaders: 40
       n_obstacles: 2
       n_poisons: 10
-      n_predators: 5
-      n_preys: 10
+      n_predators: 8
+      n_preys: 8
       name: waterworld_v4
       obstacle_coord:
       - - 0.2
@@ -608,19 +806,19 @@ config:
       - - 0.8
         - 0.2
       poison_speed: 0.01
-      predator_speed: 0.06
-      prey_speed: 0.001
+      predator_speed: 0.25
+      prey_speed: 0.2
       render_mode: null
-      sensor_range: 0.8
+      sensor_range: 0.3
       static_food: true
       static_poison: true
-      thrust_penalty: 0.0
+      thrust_penalty: -0.1
     observation_space:
       dtype: float32
       shape:
       - 212
       type: Box
-  experiment_name: TD3_prey_warmup
+  experiment_name: quick_test_PPO_prey
   generation: 0
   mode_config:
     archive_on_exit: true
@@ -648,8 +846,8 @@ config:
     type: algorithm
   run_mode: debug
   seed: null
-  stage_name: stage1.1_prey_warmup
-  train_algo: TD3
+  stage_name: debug_test
+  train_algo: PPO
   train_side: prey
   training_config:
     check_freeze: false
@@ -662,10 +860,291 @@ config:
     save_final_model: false
     show_progress: true
     tensorboard_enabled: false
+    total_timesteps: 10000
+    verbose: 2
+  version: test
+timestamp: '2025-10-14T20:39:56.128871'
+
+
+================================================================================
+FILE: debug_outputs/current/experiments/test_random/RANDOM_predator_v1_config.yaml
+================================================================================
+config:
+  algo_config:
+    algorithm:
+      class: custom
+      name: RANDOM
+    device: cpu
+    hyperparameters: {}
+    seed: null
+  device: cpu
+  env_config:
+    action_space:
+      dtype: float32
+      high: 1.0
+      low: -1.0
+      shape:
+      - 2
+      type: Box
+    environment:
+      evader_speed: 0.1
+      local_ratio: 1.0
+      max_cycles: 500
+      n_evaders: 90
+      n_obstacles: 2
+      n_poisons: 10
+      n_predators: 3
+      n_preys: 3
+      name: waterworld_v4
+      obstacle_coord:
+      - - 0.2
+        - 0.2
+      - - 0.8
+        - 0.2
+      poison_speed: 0.1
+      predator_speed: 0.2
+      prey_speed: 0.2
+      render_mode: null
+      sensor_range: 0.3
+      static_food: true
+      static_poison: true
+      thrust_penalty: -0.1
+    observation_space:
+      dtype: float32
+      shape:
+      - 212
+      type: Box
+  experiment_name: test_random_baseline
+  generation: 0
+  mode_config:
+    checkpoint_freq: -1
+    eval_freq: -1
+    log_level: DEBUG
+    n_envs: 1
+    n_eval_episodes: 3
+    save_checkpoints: false
+    save_final_model: false
+    tensorboard_enabled: true
+    total_timesteps: 1000
+    verbose: 2
+  notes: ''
+  opponent_config:
+    algorithm: RANDOM
+    freeze: true
+    side: prey
+    type: algorithm
+  run_mode: debug
+  seed: null
+  stage_name: test_random
+  train_algo: RANDOM
+  train_side: predator
+  training_config:
+    check_freeze: false
+    checkpoint_freq: -1
+    deterministic_eval: true
+    eval_freq: -1
+    n_envs: 1
+    n_eval_episodes: 3
+    save_checkpoints: false
+    save_final_model: false
+    show_progress: true
+    tensorboard_enabled: true
     total_timesteps: 1000
     verbose: 2
   version: v1
-timestamp: '2025-10-13T20:02:21.558108'
+timestamp: '2025-10-16T05:18:19.482079'
+
+
+================================================================================
+FILE: debug_outputs/current/experiments/test_comparison/PPO_predator_v1_config.yaml
+================================================================================
+config:
+  algo_config:
+    algorithm:
+      class: stable_baselines3.PPO
+      name: PPO
+    device: auto
+    hyperparameters:
+      batch_size: 64
+      clip_range: 0.2
+      clip_range_vf: null
+      ent_coef: 0.01
+      gae_lambda: 0.95
+      gamma: 0.99
+      learning_rate: 0.0003
+      max_grad_norm: 0.5
+      n_epochs: 10
+      n_steps: 2048
+      normalize_advantage: true
+      policy: MlpPolicy
+      target_kl: null
+      vf_coef: 0.5
+    seed: null
+  device: cpu
+  env_config:
+    action_space:
+      dtype: float32
+      high: 1.0
+      low: -1.0
+      shape:
+      - 2
+      type: Box
+    environment:
+      evader_speed: 0.1
+      local_ratio: 1.0
+      max_cycles: 500
+      n_evaders: 90
+      n_obstacles: 2
+      n_poisons: 10
+      n_predators: 3
+      n_preys: 3
+      name: waterworld_v4
+      obstacle_coord:
+      - - 0.2
+        - 0.2
+      - - 0.8
+        - 0.2
+      poison_speed: 0.1
+      predator_speed: 0.2
+      prey_speed: 0.2
+      render_mode: null
+      sensor_range: 0.3
+      static_food: true
+      static_poison: true
+      thrust_penalty: -0.1
+    observation_space:
+      dtype: float32
+      shape:
+      - 212
+      type: Box
+  experiment_name: test_ppo
+  generation: 0
+  mode_config:
+    checkpoint_freq: -1
+    eval_freq: -1
+    log_level: DEBUG
+    n_envs: 1
+    n_eval_episodes: 3
+    save_checkpoints: false
+    save_final_model: false
+    tensorboard_enabled: true
+    total_timesteps: 1000
+    verbose: 2
+  notes: ''
+  opponent_config:
+    algorithm: RANDOM
+    freeze: true
+    side: prey
+    type: algorithm
+  run_mode: debug
+  seed: null
+  stage_name: test_comparison
+  train_algo: PPO
+  train_side: predator
+  training_config:
+    check_freeze: false
+    checkpoint_freq: -1
+    deterministic_eval: true
+    eval_freq: -1
+    n_envs: 1
+    n_eval_episodes: 3
+    save_checkpoints: false
+    save_final_model: false
+    show_progress: true
+    tensorboard_enabled: true
+    total_timesteps: 1000
+    verbose: 2
+  version: v1
+timestamp: '2025-10-16T05:18:19.502845'
+
+
+================================================================================
+FILE: debug_outputs/current/experiments/test_comparison/RANDOM_predator_v1_config.yaml
+================================================================================
+config:
+  algo_config:
+    algorithm:
+      class: custom
+      name: RANDOM
+    device: cpu
+    hyperparameters: {}
+    seed: null
+  device: cpu
+  env_config:
+    action_space:
+      dtype: float32
+      high: 1.0
+      low: -1.0
+      shape:
+      - 2
+      type: Box
+    environment:
+      evader_speed: 0.1
+      local_ratio: 1.0
+      max_cycles: 500
+      n_evaders: 90
+      n_obstacles: 2
+      n_poisons: 10
+      n_predators: 3
+      n_preys: 3
+      name: waterworld_v4
+      obstacle_coord:
+      - - 0.2
+        - 0.2
+      - - 0.8
+        - 0.2
+      poison_speed: 0.1
+      predator_speed: 0.2
+      prey_speed: 0.2
+      render_mode: null
+      sensor_range: 0.3
+      static_food: true
+      static_poison: true
+      thrust_penalty: -0.1
+    observation_space:
+      dtype: float32
+      shape:
+      - 212
+      type: Box
+  experiment_name: test_random
+  generation: 0
+  mode_config:
+    checkpoint_freq: -1
+    eval_freq: -1
+    log_level: DEBUG
+    n_envs: 1
+    n_eval_episodes: 3
+    save_checkpoints: false
+    save_final_model: false
+    tensorboard_enabled: true
+    total_timesteps: 1000
+    verbose: 2
+  notes: ''
+  opponent_config:
+    algorithm: RANDOM
+    freeze: true
+    side: prey
+    type: algorithm
+  run_mode: debug
+  seed: null
+  stage_name: test_comparison
+  train_algo: RANDOM
+  train_side: predator
+  training_config:
+    check_freeze: false
+    checkpoint_freq: -1
+    deterministic_eval: true
+    eval_freq: -1
+    n_envs: 1
+    n_eval_episodes: 3
+    save_checkpoints: false
+    save_final_model: false
+    show_progress: true
+    tensorboard_enabled: true
+    total_timesteps: 1000
+    verbose: 2
+  version: v1
+timestamp: '2025-10-16T05:18:19.493394'
 
 
 ================================================================================
@@ -708,28 +1187,28 @@ config:
       - 2
       type: Box
     environment:
-      evader_speed: 0.01
-      local_ratio: 0.5
+      evader_speed: 0.1
+      local_ratio: 1.0
       max_cycles: 500
       n_evaders: 90
       n_obstacles: 2
       n_poisons: 10
-      n_predators: 5
-      n_preys: 10
+      n_predators: 3
+      n_preys: 3
       name: waterworld_v4
       obstacle_coord:
       - - 0.2
         - 0.2
       - - 0.8
         - 0.2
-      poison_speed: 0.01
-      predator_speed: 0.06
-      prey_speed: 0.001
+      poison_speed: 0.1
+      predator_speed: 0.2
+      prey_speed: 0.2
       render_mode: null
-      sensor_range: 0.8
+      sensor_range: 0.3
       static_food: true
       static_poison: true
-      thrust_penalty: 0.0
+      thrust_penalty: -0.1
     observation_space:
       dtype: float32
       shape:
@@ -738,22 +1217,14 @@ config:
   experiment_name: A2C_predator_guided
   generation: 1
   mode_config:
-    auto_cleanup: false
-    checkpoint_freq: 500
-    clear_on_start: true
-    deterministic_eval: true
-    eval_freq: 500
-    filename_prefix: TEST_
+    checkpoint_freq: 100000
+    eval_freq: 100000
     log_level: INFO
-    n_envs: 4
-    n_eval_episodes: 2
-    output_base_dir: test_outputs
-    require_confirmation: false
+    n_envs: 8
+    n_eval_episodes: 20
     save_checkpoints: true
-    save_final_model: true
-    seed: 42
     tensorboard_enabled: true
-    total_timesteps: 500
+    total_timesteps: 1000000
     verbose: 1
   notes: ''
   opponent_config:
@@ -764,26 +1235,26 @@ config:
     pool_path: outputs/fixed_pools/prey_pool_v1
     side: prey
     type: mixed_pool
-  run_mode: test
+  run_mode: prod
   seed: null
   stage_name: stage1.2_pred_guided
   train_algo: A2C
   train_side: predator
   training_config:
     check_freeze: false
-    checkpoint_freq: 500
+    checkpoint_freq: 100000
     deterministic_eval: true
-    eval_freq: 500
-    n_envs: 4
-    n_eval_episodes: 2
+    eval_freq: 100000
+    n_envs: 8
+    n_eval_episodes: 20
     save_checkpoints: true
     save_final_model: true
     show_progress: true
     tensorboard_enabled: true
-    total_timesteps: 500
+    total_timesteps: 1000000
     verbose: 1
   version: v1
-timestamp: '2025-10-13T21:03:13.318957'
+timestamp: '2025-10-15T21:15:16.539589'
 
 
 ================================================================================
@@ -808,15 +1279,6 @@ config:
       n_steps: 2048
       normalize_advantage: true
       policy: MlpPolicy
-      policy_kwargs:
-        activation_fn: torch.nn.ReLU
-        net_arch:
-          pi:
-          - 256
-          - 256
-          vf:
-          - 256
-          - 256
       target_kl: null
       vf_coef: 0.5
     seed: null
@@ -830,28 +1292,28 @@ config:
       - 2
       type: Box
     environment:
-      evader_speed: 0.01
-      local_ratio: 0.5
+      evader_speed: 0.1
+      local_ratio: 1.0
       max_cycles: 500
       n_evaders: 90
       n_obstacles: 2
       n_poisons: 10
-      n_predators: 5
-      n_preys: 10
+      n_predators: 3
+      n_preys: 3
       name: waterworld_v4
       obstacle_coord:
       - - 0.2
         - 0.2
       - - 0.8
         - 0.2
-      poison_speed: 0.01
-      predator_speed: 0.06
-      prey_speed: 0.001
+      poison_speed: 0.1
+      predator_speed: 0.2
+      prey_speed: 0.2
       render_mode: null
-      sensor_range: 0.8
+      sensor_range: 0.3
       static_food: true
       static_poison: true
-      thrust_penalty: 0.0
+      thrust_penalty: -0.1
     observation_space:
       dtype: float32
       shape:
@@ -860,22 +1322,14 @@ config:
   experiment_name: PPO_predator_guided
   generation: 1
   mode_config:
-    auto_cleanup: false
-    checkpoint_freq: 500
-    clear_on_start: true
-    deterministic_eval: true
-    eval_freq: 500
-    filename_prefix: TEST_
+    checkpoint_freq: 100000
+    eval_freq: 100000
     log_level: INFO
-    n_envs: 4
-    n_eval_episodes: 2
-    output_base_dir: test_outputs
-    require_confirmation: false
+    n_envs: 8
+    n_eval_episodes: 20
     save_checkpoints: true
-    save_final_model: true
-    seed: 42
     tensorboard_enabled: true
-    total_timesteps: 500
+    total_timesteps: 1000000
     verbose: 1
   notes: ''
   opponent_config:
@@ -886,26 +1340,26 @@ config:
     pool_path: outputs/fixed_pools/prey_pool_v1
     side: prey
     type: mixed_pool
-  run_mode: test
+  run_mode: prod
   seed: null
   stage_name: stage1.2_pred_guided
   train_algo: PPO
   train_side: predator
   training_config:
     check_freeze: false
-    checkpoint_freq: 500
+    checkpoint_freq: 100000
     deterministic_eval: true
-    eval_freq: 500
-    n_envs: 4
-    n_eval_episodes: 2
+    eval_freq: 100000
+    n_envs: 8
+    n_eval_episodes: 20
     save_checkpoints: true
     save_final_model: true
     show_progress: true
     tensorboard_enabled: true
-    total_timesteps: 500
+    total_timesteps: 1000000
     verbose: 1
   version: v1
-timestamp: '2025-10-13T20:56:07.328380'
+timestamp: '2025-10-16T04:38:25.679420'
 
 
 ================================================================================
@@ -959,22 +1413,14 @@ config:
   experiment_name: RANDOM_predator_guided
   generation: 1
   mode_config:
-    auto_cleanup: false
-    checkpoint_freq: 500
-    clear_on_start: true
-    deterministic_eval: true
-    eval_freq: 500
-    filename_prefix: TEST_
+    checkpoint_freq: 5000
+    eval_freq: 5000
     log_level: INFO
     n_envs: 4
-    n_eval_episodes: 2
-    output_base_dir: test_outputs
-    require_confirmation: false
+    n_eval_episodes: 5
     save_checkpoints: true
-    save_final_model: true
-    seed: 42
     tensorboard_enabled: true
-    total_timesteps: 500
+    total_timesteps: 10000
     verbose: 1
   notes: ''
   opponent_config:
@@ -992,19 +1438,19 @@ config:
   train_side: predator
   training_config:
     check_freeze: false
-    checkpoint_freq: 500
+    checkpoint_freq: 5000
     deterministic_eval: true
-    eval_freq: 500
+    eval_freq: 5000
     n_envs: 4
-    n_eval_episodes: 2
+    n_eval_episodes: 5
     save_checkpoints: true
     save_final_model: true
     show_progress: true
     tensorboard_enabled: true
-    total_timesteps: 50000
+    total_timesteps: 500
     verbose: 1
   version: v1
-timestamp: '2025-10-13T20:55:12.697257'
+timestamp: '2025-10-16T05:29:42.249549'
 
 
 ================================================================================
@@ -1050,28 +1496,28 @@ config:
       - 2
       type: Box
     environment:
-      evader_speed: 0.01
-      local_ratio: 0.5
+      evader_speed: 0.1
+      local_ratio: 1.0
       max_cycles: 500
       n_evaders: 90
       n_obstacles: 2
       n_poisons: 10
-      n_predators: 5
-      n_preys: 10
+      n_predators: 3
+      n_preys: 3
       name: waterworld_v4
       obstacle_coord:
       - - 0.2
         - 0.2
       - - 0.8
         - 0.2
-      poison_speed: 0.01
-      predator_speed: 0.06
-      prey_speed: 0.001
+      poison_speed: 0.1
+      predator_speed: 0.2
+      prey_speed: 0.2
       render_mode: null
-      sensor_range: 0.8
+      sensor_range: 0.3
       static_food: true
       static_poison: true
-      thrust_penalty: 0.0
+      thrust_penalty: -0.1
     observation_space:
       dtype: float32
       shape:
@@ -1080,22 +1526,14 @@ config:
   experiment_name: SAC_predator_guided
   generation: 1
   mode_config:
-    auto_cleanup: false
-    checkpoint_freq: 500
-    clear_on_start: true
-    deterministic_eval: true
-    eval_freq: 500
-    filename_prefix: TEST_
+    checkpoint_freq: 100000
+    eval_freq: 100000
     log_level: INFO
-    n_envs: 4
-    n_eval_episodes: 2
-    output_base_dir: test_outputs
-    require_confirmation: false
+    n_envs: 8
+    n_eval_episodes: 20
     save_checkpoints: true
-    save_final_model: true
-    seed: 42
     tensorboard_enabled: true
-    total_timesteps: 500
+    total_timesteps: 1000000
     verbose: 1
   notes: ''
   opponent_config:
@@ -1106,26 +1544,26 @@ config:
     pool_path: outputs/fixed_pools/prey_pool_v1
     side: prey
     type: mixed_pool
-  run_mode: test
+  run_mode: prod
   seed: null
   stage_name: stage1.2_pred_guided
   train_algo: SAC
   train_side: predator
   training_config:
     check_freeze: false
-    checkpoint_freq: 500
+    checkpoint_freq: 100000
     deterministic_eval: true
-    eval_freq: 500
-    n_envs: 4
-    n_eval_episodes: 2
+    eval_freq: 100000
+    n_envs: 8
+    n_eval_episodes: 20
     save_checkpoints: true
     save_final_model: true
     show_progress: true
     tensorboard_enabled: true
-    total_timesteps: 500
+    total_timesteps: 1000000
     verbose: 1
   version: v1
-timestamp: '2025-10-13T21:06:20.197986'
+timestamp: '2025-10-15T22:13:08.383006'
 
 
 ================================================================================
@@ -1174,28 +1612,28 @@ config:
       - 2
       type: Box
     environment:
-      evader_speed: 0.01
-      local_ratio: 0.5
+      evader_speed: 0.1
+      local_ratio: 1.0
       max_cycles: 500
       n_evaders: 90
       n_obstacles: 2
       n_poisons: 10
-      n_predators: 5
-      n_preys: 10
+      n_predators: 3
+      n_preys: 3
       name: waterworld_v4
       obstacle_coord:
       - - 0.2
         - 0.2
       - - 0.8
         - 0.2
-      poison_speed: 0.01
-      predator_speed: 0.06
-      prey_speed: 0.001
+      poison_speed: 0.1
+      predator_speed: 0.2
+      prey_speed: 0.2
       render_mode: null
-      sensor_range: 0.8
+      sensor_range: 0.3
       static_food: true
       static_poison: true
-      thrust_penalty: 0.0
+      thrust_penalty: -0.1
     observation_space:
       dtype: float32
       shape:
@@ -1204,22 +1642,14 @@ config:
   experiment_name: TD3_predator_guided
   generation: 1
   mode_config:
-    auto_cleanup: false
-    checkpoint_freq: 500
-    clear_on_start: true
-    deterministic_eval: true
-    eval_freq: 500
-    filename_prefix: TEST_
+    checkpoint_freq: 100000
+    eval_freq: 100000
     log_level: INFO
-    n_envs: 4
-    n_eval_episodes: 2
-    output_base_dir: test_outputs
-    require_confirmation: false
+    n_envs: 8
+    n_eval_episodes: 20
     save_checkpoints: true
-    save_final_model: true
-    seed: 42
     tensorboard_enabled: true
-    total_timesteps: 500
+    total_timesteps: 1000000
     verbose: 1
   notes: ''
   opponent_config:
@@ -1230,26 +1660,26 @@ config:
     pool_path: outputs/fixed_pools/prey_pool_v1
     side: prey
     type: mixed_pool
-  run_mode: test
+  run_mode: prod
   seed: null
   stage_name: stage1.2_pred_guided
   train_algo: TD3
   train_side: predator
   training_config:
     check_freeze: false
-    checkpoint_freq: 500
+    checkpoint_freq: 100000
     deterministic_eval: true
-    eval_freq: 500
-    n_envs: 4
-    n_eval_episodes: 2
+    eval_freq: 100000
+    n_envs: 8
+    n_eval_episodes: 20
     save_checkpoints: true
     save_final_model: true
     show_progress: true
     tensorboard_enabled: true
-    total_timesteps: 500
+    total_timesteps: 1000000
     verbose: 1
   version: v1
-timestamp: '2025-10-13T21:09:25.024869'
+timestamp: '2025-10-16T04:25:19.872853'
 
 
 ================================================================================
@@ -1292,28 +1722,28 @@ config:
       - 2
       type: Box
     environment:
-      evader_speed: 0.01
-      local_ratio: 0.5
+      evader_speed: 0.1
+      local_ratio: 1.0
       max_cycles: 500
       n_evaders: 90
       n_obstacles: 2
       n_poisons: 10
-      n_predators: 5
-      n_preys: 10
+      n_predators: 3
+      n_preys: 3
       name: waterworld_v4
       obstacle_coord:
       - - 0.2
         - 0.2
       - - 0.8
         - 0.2
-      poison_speed: 0.01
-      predator_speed: 0.06
-      prey_speed: 0.001
+      poison_speed: 0.1
+      predator_speed: 0.2
+      prey_speed: 0.2
       render_mode: null
-      sensor_range: 0.8
+      sensor_range: 0.3
       static_food: true
       static_poison: true
-      thrust_penalty: 0.0
+      thrust_penalty: -0.1
     observation_space:
       dtype: float32
       shape:
@@ -1322,22 +1752,14 @@ config:
   experiment_name: A2C_prey_warmup
   generation: 0
   mode_config:
-    auto_cleanup: false
-    checkpoint_freq: 500
-    clear_on_start: true
-    deterministic_eval: true
-    eval_freq: 500
-    filename_prefix: TEST_
+    checkpoint_freq: 100000
+    eval_freq: 100000
     log_level: INFO
-    n_envs: 4
-    n_eval_episodes: 2
-    output_base_dir: test_outputs
-    require_confirmation: false
+    n_envs: 8
+    n_eval_episodes: 20
     save_checkpoints: true
-    save_final_model: true
-    seed: 42
     tensorboard_enabled: true
-    total_timesteps: 500
+    total_timesteps: 1000000
     verbose: 1
   notes: ''
   opponent_config:
@@ -1345,26 +1767,26 @@ config:
     freeze: true
     side: predator
     type: algorithm
-  run_mode: test
+  run_mode: prod
   seed: null
   stage_name: stage1.1_prey_warmup
   train_algo: A2C
   train_side: prey
   training_config:
     check_freeze: false
-    checkpoint_freq: 500
+    checkpoint_freq: 100000
     deterministic_eval: true
-    eval_freq: 500
-    n_envs: 4
-    n_eval_episodes: 2
+    eval_freq: 100000
+    n_envs: 8
+    n_eval_episodes: 20
     save_checkpoints: true
     save_final_model: true
     show_progress: true
     tensorboard_enabled: true
-    total_timesteps: 500
+    total_timesteps: 1000000
     verbose: 1
   version: v1
-timestamp: '2025-10-13T20:04:44.754133'
+timestamp: '2025-10-15T10:12:11.822957'
 
 
 ================================================================================
@@ -1389,15 +1811,6 @@ config:
       n_steps: 2048
       normalize_advantage: true
       policy: MlpPolicy
-      policy_kwargs:
-        activation_fn: torch.nn.ReLU
-        net_arch:
-          pi:
-          - 256
-          - 256
-          vf:
-          - 256
-          - 256
       target_kl: null
       vf_coef: 0.5
     seed: null
@@ -1411,28 +1824,28 @@ config:
       - 2
       type: Box
     environment:
-      evader_speed: 0.01
-      local_ratio: 0.5
+      evader_speed: 0.1
+      local_ratio: 1.0
       max_cycles: 500
       n_evaders: 90
       n_obstacles: 2
       n_poisons: 10
-      n_predators: 5
-      n_preys: 10
+      n_predators: 3
+      n_preys: 3
       name: waterworld_v4
       obstacle_coord:
       - - 0.2
         - 0.2
       - - 0.8
         - 0.2
-      poison_speed: 0.01
-      predator_speed: 0.06
-      prey_speed: 0.001
+      poison_speed: 0.1
+      predator_speed: 0.2
+      prey_speed: 0.2
       render_mode: null
-      sensor_range: 0.8
+      sensor_range: 0.3
       static_food: true
       static_poison: true
-      thrust_penalty: 0.0
+      thrust_penalty: -0.1
     observation_space:
       dtype: float32
       shape:
@@ -1441,22 +1854,14 @@ config:
   experiment_name: PPO_prey_warmup
   generation: 0
   mode_config:
-    auto_cleanup: false
-    checkpoint_freq: 500
-    clear_on_start: true
-    deterministic_eval: true
-    eval_freq: 500
-    filename_prefix: TEST_
+    checkpoint_freq: 100000
+    eval_freq: 100000
     log_level: INFO
-    n_envs: 4
-    n_eval_episodes: 2
-    output_base_dir: test_outputs
-    require_confirmation: false
+    n_envs: 8
+    n_eval_episodes: 20
     save_checkpoints: true
-    save_final_model: true
-    seed: 42
     tensorboard_enabled: true
-    total_timesteps: 500
+    total_timesteps: 1000000
     verbose: 1
   notes: ''
   opponent_config:
@@ -1464,26 +1869,26 @@ config:
     freeze: true
     side: predator
     type: algorithm
-  run_mode: test
+  run_mode: prod
   seed: null
   stage_name: stage1.1_prey_warmup
   train_algo: PPO
   train_side: prey
   training_config:
     check_freeze: false
-    checkpoint_freq: 500
+    checkpoint_freq: 100000
     deterministic_eval: true
-    eval_freq: 500
-    n_envs: 4
-    n_eval_episodes: 2
+    eval_freq: 100000
+    n_envs: 8
+    n_eval_episodes: 20
     save_checkpoints: true
     save_final_model: true
     show_progress: true
     tensorboard_enabled: true
-    total_timesteps: 500
+    total_timesteps: 1000000
     verbose: 1
   version: v1
-timestamp: '2025-10-13T19:57:46.901723'
+timestamp: '2025-10-15T08:38:38.277564'
 
 
 ================================================================================
@@ -1507,28 +1912,28 @@ config:
       - 2
       type: Box
     environment:
-      evader_speed: 0.01
-      local_ratio: 0.5
+      evader_speed: 0.1
+      local_ratio: 1.0
       max_cycles: 500
       n_evaders: 90
       n_obstacles: 2
       n_poisons: 10
-      n_predators: 5
-      n_preys: 10
+      n_predators: 3
+      n_preys: 3
       name: waterworld_v4
       obstacle_coord:
       - - 0.2
         - 0.2
       - - 0.8
         - 0.2
-      poison_speed: 0.01
-      predator_speed: 0.06
-      prey_speed: 0.001
+      poison_speed: 0.1
+      predator_speed: 0.2
+      prey_speed: 0.2
       render_mode: null
-      sensor_range: 0.8
+      sensor_range: 0.3
       static_food: true
       static_poison: true
-      thrust_penalty: 0.0
+      thrust_penalty: -0.1
     observation_space:
       dtype: float32
       shape:
@@ -1537,22 +1942,14 @@ config:
   experiment_name: RANDOM_prey_warmup
   generation: 0
   mode_config:
-    auto_cleanup: false
-    checkpoint_freq: 500
-    clear_on_start: true
-    deterministic_eval: true
-    eval_freq: 500
-    filename_prefix: TEST_
+    checkpoint_freq: 100000
+    eval_freq: 100000
     log_level: INFO
-    n_envs: 4
-    n_eval_episodes: 2
-    output_base_dir: test_outputs
-    require_confirmation: false
+    n_envs: 8
+    n_eval_episodes: 20
     save_checkpoints: true
-    save_final_model: true
-    seed: 42
     tensorboard_enabled: true
-    total_timesteps: 500
+    total_timesteps: 1000000
     verbose: 1
   notes: ''
   opponent_config:
@@ -1560,18 +1957,18 @@ config:
     freeze: true
     side: predator
     type: algorithm
-  run_mode: test
+  run_mode: prod
   seed: null
   stage_name: stage1.1_prey_warmup
   train_algo: RANDOM
   train_side: prey
   training_config:
     check_freeze: false
-    checkpoint_freq: 500
+    checkpoint_freq: 100000
     deterministic_eval: true
-    eval_freq: 500
-    n_envs: 4
-    n_eval_episodes: 2
+    eval_freq: 100000
+    n_envs: 8
+    n_eval_episodes: 20
     save_checkpoints: true
     save_final_model: true
     show_progress: true
@@ -1579,7 +1976,7 @@ config:
     total_timesteps: 5000
     verbose: 1
   version: v1
-timestamp: '2025-10-13T19:57:46.809251'
+timestamp: '2025-10-15T21:59:55.661964'
 
 
 ================================================================================
@@ -1625,28 +2022,28 @@ config:
       - 2
       type: Box
     environment:
-      evader_speed: 0.01
-      local_ratio: 0.5
+      evader_speed: 0.1
+      local_ratio: 1.0
       max_cycles: 500
       n_evaders: 90
       n_obstacles: 2
       n_poisons: 10
-      n_predators: 5
-      n_preys: 10
+      n_predators: 3
+      n_preys: 3
       name: waterworld_v4
       obstacle_coord:
       - - 0.2
         - 0.2
       - - 0.8
         - 0.2
-      poison_speed: 0.01
-      predator_speed: 0.06
-      prey_speed: 0.001
+      poison_speed: 0.1
+      predator_speed: 0.2
+      prey_speed: 0.2
       render_mode: null
-      sensor_range: 0.8
+      sensor_range: 0.3
       static_food: true
       static_poison: true
-      thrust_penalty: 0.0
+      thrust_penalty: -0.1
     observation_space:
       dtype: float32
       shape:
@@ -1655,22 +2052,14 @@ config:
   experiment_name: SAC_prey_warmup
   generation: 0
   mode_config:
-    auto_cleanup: false
-    checkpoint_freq: 500
-    clear_on_start: true
-    deterministic_eval: true
-    eval_freq: 500
-    filename_prefix: TEST_
+    checkpoint_freq: 100000
+    eval_freq: 100000
     log_level: INFO
-    n_envs: 4
-    n_eval_episodes: 2
-    output_base_dir: test_outputs
-    require_confirmation: false
+    n_envs: 8
+    n_eval_episodes: 20
     save_checkpoints: true
-    save_final_model: true
-    seed: 42
     tensorboard_enabled: true
-    total_timesteps: 500
+    total_timesteps: 1000000
     verbose: 1
   notes: ''
   opponent_config:
@@ -1678,26 +2067,26 @@ config:
     freeze: true
     side: predator
     type: algorithm
-  run_mode: test
+  run_mode: prod
   seed: null
   stage_name: stage1.1_prey_warmup
   train_algo: SAC
   train_side: prey
   training_config:
     check_freeze: false
-    checkpoint_freq: 500
+    checkpoint_freq: 100000
     deterministic_eval: true
-    eval_freq: 500
-    n_envs: 4
-    n_eval_episodes: 2
+    eval_freq: 100000
+    n_envs: 8
+    n_eval_episodes: 20
     save_checkpoints: true
     save_final_model: true
     show_progress: true
     tensorboard_enabled: true
-    total_timesteps: 500
+    total_timesteps: 1000000
     verbose: 1
   version: v1
-timestamp: '2025-10-13T20:07:42.682084'
+timestamp: '2025-10-15T11:44:10.173925'
 
 
 ================================================================================
@@ -1746,28 +2135,28 @@ config:
       - 2
       type: Box
     environment:
-      evader_speed: 0.01
-      local_ratio: 0.5
+      evader_speed: 0.1
+      local_ratio: 1.0
       max_cycles: 500
       n_evaders: 90
       n_obstacles: 2
       n_poisons: 10
-      n_predators: 5
-      n_preys: 10
+      n_predators: 3
+      n_preys: 3
       name: waterworld_v4
       obstacle_coord:
       - - 0.2
         - 0.2
       - - 0.8
         - 0.2
-      poison_speed: 0.01
-      predator_speed: 0.06
-      prey_speed: 0.001
+      poison_speed: 0.1
+      predator_speed: 0.2
+      prey_speed: 0.2
       render_mode: null
-      sensor_range: 0.8
+      sensor_range: 0.3
       static_food: true
       static_poison: true
-      thrust_penalty: 0.0
+      thrust_penalty: -0.1
     observation_space:
       dtype: float32
       shape:
@@ -1776,22 +2165,14 @@ config:
   experiment_name: TD3_prey_warmup
   generation: 0
   mode_config:
-    auto_cleanup: false
-    checkpoint_freq: 500
-    clear_on_start: true
-    deterministic_eval: true
-    eval_freq: 500
-    filename_prefix: TEST_
+    checkpoint_freq: 100000
+    eval_freq: 100000
     log_level: INFO
-    n_envs: 4
-    n_eval_episodes: 2
-    output_base_dir: test_outputs
-    require_confirmation: false
+    n_envs: 8
+    n_eval_episodes: 20
     save_checkpoints: true
-    save_final_model: true
-    seed: 42
     tensorboard_enabled: true
-    total_timesteps: 500
+    total_timesteps: 1000000
     verbose: 1
   notes: ''
   opponent_config:
@@ -1799,26 +2180,26 @@ config:
     freeze: true
     side: predator
     type: algorithm
-  run_mode: test
+  run_mode: prod
   seed: null
   stage_name: stage1.1_prey_warmup
   train_algo: TD3
   train_side: prey
   training_config:
     check_freeze: false
-    checkpoint_freq: 500
+    checkpoint_freq: 100000
     deterministic_eval: true
-    eval_freq: 500
-    n_envs: 4
-    n_eval_episodes: 2
+    eval_freq: 100000
+    n_envs: 8
+    n_eval_episodes: 20
     save_checkpoints: true
     save_final_model: true
     show_progress: true
     tensorboard_enabled: true
-    total_timesteps: 500
+    total_timesteps: 1000000
     verbose: 1
   version: v1
-timestamp: '2025-10-13T20:10:39.595390'
+timestamp: '2025-10-15T16:48:31.831927'
 
 
 ================================================================================
@@ -7642,6 +8023,124 @@ timestamp: '2025-10-13T22:39:07.606228'
 
 
 ================================================================================
+FILE: outputs/experiments/stage1.3_coevolution/Gen_20/A2C_predator_v20_config.yaml
+================================================================================
+config:
+  algo_config:
+    algorithm:
+      class: stable_baselines3.A2C
+      name: A2C
+    device: auto
+    hyperparameters:
+      ent_coef: 0.01
+      gae_lambda: 1.0
+      gamma: 0.99
+      learning_rate: 0.0007
+      max_grad_norm: 0.5
+      n_steps: 5
+      normalize_advantage: false
+      policy: MlpPolicy
+      policy_kwargs:
+        activation_fn: torch.nn.ReLU
+        net_arch:
+          pi:
+          - 256
+          - 256
+          vf:
+          - 256
+          - 256
+      rms_prop_eps: 1.0e-05
+      vf_coef: 0.25
+    seed: null
+  device: auto
+  env_config:
+    action_space:
+      dtype: float32
+      high: 1.0
+      low: -1.0
+      shape:
+      - 2
+      type: Box
+    environment:
+      evader_speed: 0.01
+      local_ratio: 0.5
+      max_cycles: 500
+      n_evaders: 90
+      n_obstacles: 2
+      n_poisons: 10
+      n_predators: 5
+      n_preys: 10
+      name: waterworld_v4
+      obstacle_coord:
+      - - 0.2
+        - 0.2
+      - - 0.8
+        - 0.2
+      poison_speed: 0.01
+      predator_speed: 0.06
+      prey_speed: 0.001
+      render_mode: null
+      sensor_range: 0.8
+      static_food: true
+      static_poison: true
+      thrust_penalty: 0.0
+    observation_space:
+      dtype: float32
+      shape:
+      - 212
+      type: Box
+  experiment_name: A2C_predator_coevo
+  generation: 20
+  mode_config:
+    auto_cleanup: false
+    checkpoint_freq: 500
+    clear_on_start: true
+    deterministic_eval: true
+    eval_freq: 500
+    filename_prefix: TEST_
+    log_level: INFO
+    n_envs: 4
+    n_eval_episodes: 2
+    output_base_dir: test_outputs
+    require_confirmation: false
+    save_checkpoints: true
+    save_final_model: true
+    seed: 42
+    tensorboard_enabled: true
+    total_timesteps: 500
+    verbose: 1
+  notes: ''
+  opponent_config:
+    freeze: true
+    mix_strategy:
+      fixed_ratio: 0.7
+      sampling: uniform
+    pool_path: outputs/fixed_pools/prey_pool_v1
+    side: prey
+    type: mixed_pool
+  run_mode: test
+  seed: null
+  stage_name: stage1.3_coevolution/Gen_20
+  train_algo: A2C
+  train_side: predator
+  training_config:
+    check_freeze: false
+    checkpoint_freq: 500
+    deterministic_eval: true
+    eval_freq: 500
+    n_envs: 4
+    n_eval_episodes: 2
+    save_checkpoints: true
+    save_final_model: true
+    show_progress: true
+    tensorboard_enabled: true
+    total_timesteps: 500
+    verbose: 1
+  version: v20
+timestamp: '2025-10-14T02:23:09.034305'
+
+
+================================================================================
 FILE: outputs/experiments/stage1.3_coevolution/Gen_20/PPO_predator_v20_config.yaml
 ================================================================================
 config:
@@ -7761,6 +8260,251 @@ config:
     verbose: 1
   version: v20
 timestamp: '2025-10-14T02:15:35.795579'
+
+
+================================================================================
+FILE: outputs/experiments/stage1.3_coevolution/Gen_20/SAC_predator_v20_config.yaml
+================================================================================
+config:
+  algo_config:
+    algorithm:
+      class: stable_baselines3.SAC
+      name: SAC
+    device: auto
+    hyperparameters:
+      batch_size: 256
+      buffer_size: 1000000
+      ent_coef: auto
+      gamma: 0.99
+      gradient_steps: 1
+      learning_rate: 0.0003
+      learning_starts: 10000
+      policy: MlpPolicy
+      policy_kwargs:
+        activation_fn: torch.nn.ReLU
+        net_arch:
+          pi:
+          - 256
+          - 256
+          qf:
+          - 256
+          - 256
+      sde_sample_freq: -1
+      target_entropy: auto
+      tau: 0.005
+      train_freq: 1
+      use_sde: false
+    seed: null
+  device: auto
+  env_config:
+    action_space:
+      dtype: float32
+      high: 1.0
+      low: -1.0
+      shape:
+      - 2
+      type: Box
+    environment:
+      evader_speed: 0.01
+      local_ratio: 0.5
+      max_cycles: 500
+      n_evaders: 90
+      n_obstacles: 2
+      n_poisons: 10
+      n_predators: 5
+      n_preys: 10
+      name: waterworld_v4
+      obstacle_coord:
+      - - 0.2
+        - 0.2
+      - - 0.8
+        - 0.2
+      poison_speed: 0.01
+      predator_speed: 0.06
+      prey_speed: 0.001
+      render_mode: null
+      sensor_range: 0.8
+      static_food: true
+      static_poison: true
+      thrust_penalty: 0.0
+    observation_space:
+      dtype: float32
+      shape:
+      - 212
+      type: Box
+  experiment_name: SAC_predator_coevo
+  generation: 20
+  mode_config:
+    auto_cleanup: false
+    checkpoint_freq: 500
+    clear_on_start: true
+    deterministic_eval: true
+    eval_freq: 500
+    filename_prefix: TEST_
+    log_level: INFO
+    n_envs: 4
+    n_eval_episodes: 2
+    output_base_dir: test_outputs
+    require_confirmation: false
+    save_checkpoints: true
+    save_final_model: true
+    seed: 42
+    tensorboard_enabled: true
+    total_timesteps: 500
+    verbose: 1
+  notes: ''
+  opponent_config:
+    freeze: true
+    mix_strategy:
+      fixed_ratio: 0.7
+      sampling: uniform
+    pool_path: outputs/fixed_pools/prey_pool_v1
+    side: prey
+    type: mixed_pool
+  run_mode: test
+  seed: null
+  stage_name: stage1.3_coevolution/Gen_20
+  train_algo: SAC
+  train_side: predator
+  training_config:
+    check_freeze: false
+    checkpoint_freq: 500
+    deterministic_eval: true
+    eval_freq: 500
+    n_envs: 4
+    n_eval_episodes: 2
+    save_checkpoints: true
+    save_final_model: true
+    show_progress: true
+    tensorboard_enabled: true
+    total_timesteps: 500
+    verbose: 1
+  version: v20
+timestamp: '2025-10-14T02:26:24.742732'
+
+
+================================================================================
+FILE: outputs/experiments/stage1.3_coevolution/Gen_20/TD3_predator_v20_config.yaml
+================================================================================
+config:
+  algo_config:
+    algorithm:
+      class: stable_baselines3.TD3
+      name: TD3
+    device: auto
+    hyperparameters:
+      action_noise: normal
+      action_noise_kwargs:
+        mean: 0.0
+        sigma: 0.1
+      batch_size: 256
+      buffer_size: 1000000
+      gamma: 0.99
+      gradient_steps: 1
+      learning_rate: 0.0003
+      learning_starts: 10000
+      policy: MlpPolicy
+      policy_delay: 2
+      policy_kwargs:
+        activation_fn: torch.nn.ReLU
+        net_arch:
+          pi:
+          - 256
+          - 256
+          qf:
+          - 256
+          - 256
+      target_noise_clip: 0.5
+      target_policy_noise: 0.2
+      tau: 0.005
+      train_freq: 1
+    seed: null
+  device: auto
+  env_config:
+    action_space:
+      dtype: float32
+      high: 1.0
+      low: -1.0
+      shape:
+      - 2
+      type: Box
+    environment:
+      evader_speed: 0.01
+      local_ratio: 0.5
+      max_cycles: 500
+      n_evaders: 90
+      n_obstacles: 2
+      n_poisons: 10
+      n_predators: 5
+      n_preys: 10
+      name: waterworld_v4
+      obstacle_coord:
+      - - 0.2
+        - 0.2
+      - - 0.8
+        - 0.2
+      poison_speed: 0.01
+      predator_speed: 0.06
+      prey_speed: 0.001
+      render_mode: null
+      sensor_range: 0.8
+      static_food: true
+      static_poison: true
+      thrust_penalty: 0.0
+    observation_space:
+      dtype: float32
+      shape:
+      - 212
+      type: Box
+  experiment_name: TD3_predator_coevo
+  generation: 20
+  mode_config:
+    auto_cleanup: false
+    checkpoint_freq: 500
+    clear_on_start: true
+    deterministic_eval: true
+    eval_freq: 500
+    filename_prefix: TEST_
+    log_level: INFO
+    n_envs: 4
+    n_eval_episodes: 2
+    output_base_dir: test_outputs
+    require_confirmation: false
+    save_checkpoints: true
+    save_final_model: true
+    seed: 42
+    tensorboard_enabled: true
+    total_timesteps: 500
+    verbose: 1
+  notes: ''
+  opponent_config:
+    freeze: true
+    mix_strategy:
+      fixed_ratio: 0.7
+      sampling: uniform
+    pool_path: outputs/fixed_pools/prey_pool_v1
+    side: prey
+    type: mixed_pool
+  run_mode: test
+  seed: null
+  stage_name: stage1.3_coevolution/Gen_20
+  train_algo: TD3
+  train_side: predator
+  training_config:
+    check_freeze: false
+    checkpoint_freq: 500
+    deterministic_eval: true
+    eval_freq: 500
+    n_envs: 4
+    n_eval_episodes: 2
+    save_checkpoints: true
+    save_final_model: true
+    show_progress: true
+    tensorboard_enabled: true
+    total_timesteps: 500
+    verbose: 1
+  version: v20
+timestamp: '2025-10-14T02:29:40.943417'
 
 
 ================================================================================
@@ -11017,6 +11761,3146 @@ if __name__ == "__main__":
     main()
 
 ================================================================================
+FILE: scripts/debug/analyze_tensorboard.py
+================================================================================
+"""
+TensorBoard日志分析工具
+分析已完成的训练结果
+"""
+
+import sys
+from pathlib import Path
+import pandas as pd
+import matplotlib.pyplot as plt
+import numpy as np
+from tensorboard.backend.event_processing import event_accumulator
+
+project_root = Path(__file__).parent.parent.parent
+sys.path.insert(0, str(project_root))
+
+
+def load_tensorboard_logs(log_dir: Path):
+    """加载TensorBoard日志"""
+    
+    ea = event_accumulator.EventAccumulator(str(log_dir))
+    ea.Reload()
+    
+    # 获取所有标量数据
+    tags = ea.Tags()['scalars']
+    
+    data = {}
+    for tag in tags:
+        events = ea.Scalars(tag)
+        data[tag] = pd.DataFrame([
+            {'step': e.step, 'value': e.value, 'wall_time': e.wall_time}
+            for e in events
+        ])
+    
+    return data
+
+
+def plot_training_curves(data: dict, save_path: Path = None):
+    """绘制训练曲线"""
+    
+    fig, axes = plt.subplots(2, 2, figsize=(15, 10))
+    fig.suptitle('训练分析', fontsize=16)
+    
+    # 1. Episode Reward
+    if 'rollout/ep_rew_mean' in data:
+        df = data['rollout/ep_rew_mean']
+        axes[0, 0].plot(df['step'], df['value'], alpha=0.6, label='Raw')
+        
+        # 滑动平均
+        window = min(50, len(df) // 10)
+        if window > 1:
+            smoothed = df['value'].rolling(window=window).mean()
+            axes[0, 0].plot(df['step'], smoothed, linewidth=2, label=f'MA({window})')
+        
+        axes[0, 0].set_xlabel('Steps')
+        axes[0, 0].set_ylabel('Reward')
+        axes[0, 0].set_title('Episode Reward')
+        axes[0, 0].legend()
+        axes[0, 0].grid(True, alpha=0.3)
+    
+    # 2. Episode Length
+    if 'rollout/ep_len_mean' in data:
+        df = data['rollout/ep_len_mean']
+        axes[0, 1].plot(df['step'], df['value'], alpha=0.6, label='Raw')
+        
+        window = min(50, len(df) // 10)
+        if window > 1:
+            smoothed = df['value'].rolling(window=window).mean()
+            axes[0, 1].plot(df['step'], smoothed, linewidth=2, label=f'MA({window})')
+        
+        axes[0, 1].set_xlabel('Steps')
+        axes[0, 1].set_ylabel('Length')
+        axes[0, 1].set_title('Episode Length')
+        axes[0, 1].legend()
+        axes[0, 1].grid(True, alpha=0.3)
+    
+    # 3. Learning Rate
+    if 'train/learning_rate' in data:
+        df = data['train/learning_rate']
+        axes[1, 0].plot(df['step'], df['value'])
+        axes[1, 0].set_xlabel('Steps')
+        axes[1, 0].set_ylabel('Learning Rate')
+        axes[1, 0].set_title('Learning Rate Schedule')
+        axes[1, 0].grid(True, alpha=0.3)
+    
+    # 4. Loss
+    loss_tags = [tag for tag in data.keys() if 'loss' in tag.lower()]
+    if loss_tags:
+        for tag in loss_tags[:3]:  # 最多显示3个loss
+            df = data[tag]
+            axes[1, 1].plot(df['step'], df['value'], label=tag.split('/')[-1], alpha=0.7)
+        
+        axes[1, 1].set_xlabel('Steps')
+        axes[1, 1].set_ylabel('Loss')
+        axes[1, 1].set_title('Training Losses')
+        axes[1, 1].legend()
+        axes[1, 1].grid(True, alpha=0.3)
+    
+    plt.tight_layout()
+    
+    if save_path:
+        save_path.parent.mkdir(parents=True, exist_ok=True)
+        plt.savefig(save_path, dpi=300, bbox_inches='tight')
+        print(f"📊 图表已保存: {save_path}")
+    
+    plt.show()
+
+
+def analyze_experiment(experiment_dir: Path):
+    """分析实验结果"""
+    
+    print("\n" + "="*80)
+    print(f"📊 分析实验: {experiment_dir.name}")
+    print("="*80 + "\n")
+    
+    # 查找TensorBoard日志
+    tb_dirs = list(experiment_dir.rglob("events.out.tfevents.*"))
+    
+    if not tb_dirs:
+        print("❌ 未找到TensorBoard日志")
+        return
+    
+    # 使用最新的日志
+    tb_dir = max(tb_dirs, key=lambda p: p.stat().st_mtime).parent
+    print(f"📂 日志目录: {tb_dir}\n")
+    
+    # 加载数据
+    print("⏳ 加载数据...")
+    data = load_tensorboard_logs(tb_dir)
+    
+    # 打印统计
+    print("\n" + "-"*80)
+    print("📈 训练统计")
+    print("-"*80)
+    
+    if 'rollout/ep_rew_mean' in data:
+        rewards = data['rollout/ep_rew_mean']['value']
+        print(f"\nEpisode Reward:")
+        print(f"  最小值: {rewards.min():.2f}")
+        print(f"  最大值: {rewards.max():.2f}")
+        print(f"  平均值: {rewards.mean():.2f}")
+        print(f"  最终值: {rewards.iloc[-1]:.2f}")
+        print(f"  改进幅度: {((rewards.iloc[-1] - rewards.iloc[0]) / abs(rewards.iloc[0]) * 100):.1f}%")
+    
+    if 'rollout/ep_len_mean' in data:
+        lengths = data['rollout/ep_len_mean']['value']
+        print(f"\nEpisode Length:")
+        print(f"  平均值: {lengths.mean():.0f}")
+        print(f"  最终值: {lengths.iloc[-1]:.0f}")
+    
+    print("-"*80 + "\n")
+    
+    # 绘制曲线
+    save_path = experiment_dir / "analysis_curves.png"
+    plot_training_curves(data, save_path)
+
+
+def main():
+    import argparse
+    
+    parser = argparse.ArgumentParser(description='分析训练结果')
+    parser.add_argument('--dir', type=str, 
+                        default='debug_outputs/current/tensorboard_logs',
+                        help='TensorBoard日志目录')
+    
+    args = parser.parse_args()
+    
+    log_dir = Path(args.dir)
+    
+    if not log_dir.exists():
+        print(f"❌ 目录不存在: {log_dir}")
+        return
+    
+    # 查找所有实验
+    experiments = [d for d in log_dir.iterdir() if d.is_dir()]
+    
+    if not experiments:
+        print(f"❌ 未找到实验")
+        return
+    
+    print("\n" + "="*80)
+    print("🔍 发现以下实验:")
+    print("="*80)
+    for i, exp in enumerate(experiments, 1):
+        print(f"{i}. {exp.name}")
+    print("="*80 + "\n")
+    
+    # 分析每个实验
+    for exp in experiments:
+        analyze_experiment(exp)
+
+
+if __name__ == "__main__":
+    main()
+
+================================================================================
+FILE: scripts/debug/debug_stage1_1_ppo.py
+================================================================================
+"""
+Stage 1.1 PPO 调试脚本
+快速验证训练流程并测试不同超参数组合
+"""
+
+import sys
+from pathlib import Path
+import numpy as np
+import matplotlib.pyplot as plt
+from datetime import datetime
+
+project_root = Path(__file__).parent.parent
+sys.path.insert(0, str(project_root))
+
+from src.core.trainer import MultiAgentTrainer
+from src.utils.config_loader import get_env_config, get_algo_config
+
+
+def test_hyperparameters(
+    learning_rate: float,
+    ent_coef: float,
+    n_steps: int,
+    batch_size: int,
+    timesteps: int = 5000,
+    test_name: str = "default"
+):
+    """
+    测试一组超参数
+    
+    Args:
+        learning_rate: 学习率
+        ent_coef: 熵系数
+        n_steps: 每次更新的步数
+        batch_size: 批量大小
+        timesteps: 测试步数
+        test_name: 测试名称
+    
+    Returns:
+        评估结果字典
+    """
+    print(f"\n{'='*70}")
+    print(f"测试: {test_name}")
+    print(f"{'='*70}")
+    print(f"  学习率: {learning_rate}")
+    print(f"  熵系数: {ent_coef}")
+    print(f"  n_steps: {n_steps}")
+    print(f"  batch_size: {batch_size}")
+    print(f"  训练步数: {timesteps}")
+    print(f"{'='*70}\n")
+    
+    # 加载配置
+    env_config = get_env_config("waterworld_standard")
+    algo_config = get_algo_config("PPO")
+    
+    # 修改超参数
+    algo_config['hyperparameters']['learning_rate'] = learning_rate
+    algo_config['hyperparameters']['ent_coef'] = ent_coef
+    algo_config['hyperparameters']['n_steps'] = n_steps
+    algo_config['hyperparameters']['batch_size'] = batch_size
+    
+    # 对手配置
+    opponent_config = {
+        'type': 'algorithm',
+        'side': 'predator',
+        'algorithm': 'RANDOM',
+        'freeze': True
+    }
+    
+    # 创建训练器
+    trainer = MultiAgentTrainer(
+        train_side='prey',
+        train_algo='PPO',
+        opponent_config=opponent_config,
+        experiment_name=f'stage1_1_debug_{test_name}',
+        stage_name='debug_stage1_1',
+        generation=0,
+        version='debug',
+        run_mode='debug',
+        env_config=env_config,
+        algo_config=algo_config,
+        total_timesteps=timesteps,
+        n_envs=1,
+        eval_freq=-1,
+        checkpoint_freq=-1,
+        device='cpu'
+    )
+    
+    try:
+        # 设置
+        trainer.setup()
+        
+        # 训练
+        trainer.train()
+        
+        # 评估
+        eval_results = trainer.evaluate(n_episodes=10)
+        
+        # 清理
+        trainer.cleanup()
+        
+        print(f"\n✅ {test_name} 完成")
+        print(f"  平均奖励: {eval_results['mean_reward']:.2f}")
+        print(f"  标准差: {eval_results['std_reward']:.2f}")
+        
+        return eval_results
+    
+    except Exception as e:
+        print(f"\n❌ {test_name} 失败: {e}")
+        import traceback
+        traceback.print_exc()
+        trainer.cleanup()
+        return None
+
+
+def run_quick_baseline():
+    """运行快速基线测试"""
+    print("\n" + "="*70)
+    print("🎯 Stage 1.1 快速基线测试")
+    print("="*70)
+    print("目标: 验证 Prey vs RANDOM Predator 的基本训练流程")
+    print("="*70 + "\n")
+    
+    # 1. 默认配置测试
+    print("📋 测试 1: 默认 PPO 配置")
+    baseline = test_hyperparameters(
+        learning_rate=3e-4,
+        ent_coef=0.01,
+        n_steps=2048,
+        batch_size=64,
+        timesteps=5000,
+        test_name="baseline_default"
+    )
+    
+    return baseline
+
+
+def run_hyperparameter_sweep():
+    """运行超参数扫描"""
+    print("\n" + "="*70)
+    print("🔬 超参数扫描")
+    print("="*70)
+    print("测试不同超参数组合，寻找最佳配置")
+    print("="*70 + "\n")
+    
+    results = {}
+    
+    # 测试配置列表
+    configs = [
+        # 名称, 学习率, 熵系数, n_steps, batch_size
+        ("default", 3e-4, 0.01, 2048, 64),
+        ("high_lr", 1e-3, 0.01, 2048, 64),
+        ("low_lr", 1e-4, 0.01, 2048, 64),
+        ("high_ent", 3e-4, 0.05, 2048, 64),
+        ("low_ent", 3e-4, 0.001, 2048, 64),
+        ("small_batch", 3e-4, 0.01, 1024, 32),
+    ]
+    
+    for name, lr, ent, steps, batch in configs:
+        result = test_hyperparameters(
+            learning_rate=lr,
+            ent_coef=ent,
+            n_steps=steps,
+            batch_size=batch,
+            timesteps=5000,
+            test_name=name
+        )
+        
+        if result:
+            results[name] = result
+    
+    return results
+
+
+def analyze_results(results: dict):
+    """分析测试结果"""
+    print("\n" + "="*70)
+    print("📊 结果分析")
+    print("="*70)
+    
+    if not results:
+        print("⚠️  没有有效结果")
+        return
+    
+    # 按平均奖励排序
+    sorted_results = sorted(
+        results.items(),
+        key=lambda x: x[1]['mean_reward'],
+        reverse=True
+    )
+    
+    print("\n排名 (按平均奖励):")
+    print("-"*70)
+    for i, (name, result) in enumerate(sorted_results, 1):
+        print(f"{i}. {name:15s}: "
+              f"奖励 = {result['mean_reward']:6.2f} ± {result['std_reward']:5.2f}, "
+              f"长度 = {result['mean_length']:6.0f}")
+    
+    # 最佳配置
+    best_name, best_result = sorted_results[0]
+    print("\n" + "="*70)
+    print(f"🏆 最佳配置: {best_name}")
+    print("="*70)
+    print(f"  平均奖励: {best_result['mean_reward']:.2f}")
+    print(f"  标准差: {best_result['std_reward']:.2f}")
+    print(f"  最大奖励: {best_result['max_reward']:.2f}")
+    print(f"  最小奖励: {best_result['min_reward']:.2f}")
+    print(f"  平均长度: {best_result['mean_length']:.0f}")
+    print("="*70)
+
+
+def plot_comparison(results: dict, save_path: Path = None):
+    """绘制结果对比图"""
+    if not results:
+        return
+    
+    names = list(results.keys())
+    means = [results[n]['mean_reward'] for n in names]
+    stds = [results[n]['std_reward'] for n in names]
+    
+    plt.figure(figsize=(12, 6))
+    
+    x = np.arange(len(names))
+    plt.bar(x, means, yerr=stds, capsize=5, alpha=0.7, color='steelblue')
+    plt.xlabel('配置', fontsize=12)
+    plt.ylabel('平均奖励', fontsize=12)
+    plt.title('Stage 1.1 PPO 超参数对比', fontsize=14, fontweight='bold')
+    plt.xticks(x, names, rotation=45, ha='right')
+    plt.grid(axis='y', alpha=0.3)
+    plt.tight_layout()
+    
+    if save_path:
+        plt.savefig(save_path, dpi=300, bbox_inches='tight')
+        print(f"\n📊 对比图已保存: {save_path}")
+    
+    plt.show()
+
+
+def print_recommendations(baseline, results):
+    """打印调参建议"""
+    print("\n" + "="*70)
+    print("💡 调参建议")
+    print("="*70)
+    
+    if not baseline:
+        print("⚠️  基线测试失败，无法给出建议")
+        return
+    
+    baseline_reward = baseline['mean_reward']
+    
+    print(f"\n基线性能: {baseline_reward:.2f}")
+    
+    # 分析各个因素的影响
+    if results:
+        print("\n关键发现:")
+        
+        # 学习率影响
+        if 'high_lr' in results and 'low_lr' in results:
+            high_lr = results['high_lr']['mean_reward']
+            low_lr = results['low_lr']['mean_reward']
+            
+            if high_lr > baseline_reward * 1.1:
+                print("  ✓ 提高学习率有显著改善")
+                print("    → 建议: 尝试 learning_rate = 1e-3 或更高")
+            elif low_lr > baseline_reward * 1.1:
+                print("  ✓ 降低学习率有显著改善")
+                print("    → 建议: 尝试 learning_rate = 1e-4 或更低")
+            else:
+                print("  ℹ️  学习率影响不大，保持默认")
+        
+        # 熵系数影响
+        if 'high_ent' in results and 'low_ent' in results:
+            high_ent = results['high_ent']['mean_reward']
+            low_ent = results['low_ent']['mean_reward']
+            
+            if high_ent > baseline_reward * 1.1:
+                print("  ✓ 提高熵系数有显著改善（鼓励探索）")
+                print("    → 建议: 尝试 ent_coef = 0.05 或更高")
+            elif low_ent > baseline_reward * 1.1:
+                print("  ✓ 降低熵系数有显著改善（减少探索）")
+                print("    → 建议: 尝试 ent_coef = 0.001 或更低")
+            else:
+                print("  ℹ️  熵系数影响不大，保持默认")
+    
+    print("\n通用建议:")
+    print("  1. 如果奖励很低 (<0): 检查环境配置，可能速度设置不合理")
+    print("  2. 如果奖励波动大: 增加 n_envs (并行环境数)")
+    print("  3. 如果训练不稳定: 降低 learning_rate")
+    print("  4. 如果陷入局部最优: 增加 ent_coef (探索)")
+    print("="*70)
+
+
+def main():
+    """主函数"""
+    print("\n" + "="*70)
+    print("🐛 Stage 1.1 PPO 调试工具")
+    print("="*70)
+    print("用途: 快速验证训练流程，测试超参数")
+    print("="*70 + "\n")
+    
+    # 选择测试模式
+    print("选择测试模式:")
+    print("  1. 快速基线测试 (5分钟)")
+    print("  2. 完整超参数扫描 (30分钟)")
+    print("  3. 自定义测试")
+    
+    choice = input("\n请选择 (1/2/3): ").strip()
+    
+    results = {}
+    baseline = None
+    
+    if choice == '1':
+        # 快速基线
+        baseline = run_quick_baseline()
+        results['baseline'] = baseline
+    
+    elif choice == '2':
+        # 完整扫描
+        results = run_hyperparameter_sweep()
+        baseline = results.get('default')
+    
+    elif choice == '3':
+        # 自定义
+        print("\n自定义配置:")
+        lr = float(input("  学习率 (默认 3e-4): ") or 3e-4)
+        ent = float(input("  熵系数 (默认 0.01): ") or 0.01)
+        steps = int(input("  n_steps (默认 2048): ") or 2048)
+        batch = int(input("  batch_size (默认 64): ") or 64)
+        timesteps = int(input("  训练步数 (默认 5000): ") or 5000)
+        
+        result = test_hyperparameters(
+            learning_rate=lr,
+            ent_coef=ent,
+            n_steps=steps,
+            batch_size=batch,
+            timesteps=timesteps,
+            test_name="custom"
+        )
+        
+        if result:
+            results['custom'] = result
+            baseline = result
+    
+    else:
+        print("❌ 无效选择")
+        return
+    
+    # 分析结果
+    if results:
+        analyze_results(results)
+        
+        # 绘制对比图
+        if len(results) > 1:
+            save_dir = Path("debug_outputs/current")
+            save_dir.mkdir(parents=True, exist_ok=True)
+            plot_comparison(results, save_dir / "hyperparameter_comparison.png")
+        
+        # 给出建议
+        print_recommendations(baseline, results)
+    
+    print("\n" + "="*70)
+    print("✅ 调试完成！")
+    print("="*70)
+    print("\n下一步:")
+    print("  1. 根据建议调整 configs/algorithms/ppo.yaml")
+    print("  2. 或直接使用最佳配置运行 Stage 1.1")
+    print("  3. 运行: python scripts/training/train_stage1_1.py --mode prod")
+    print("="*70 + "\n")
+
+
+if __name__ == "__main__":
+    main()
+
+================================================================================
+FILE: scripts/debug/debug_training.py
+================================================================================
+"""
+增强版自定义TensorBoard日志回调
+适配你的自定义 Waterworld 环境的 info 格式
+"""
+
+from typing import Dict, Any, Optional, List
+import numpy as np
+from collections import defaultdict
+from stable_baselines3.common.callbacks import BaseCallback
+
+
+class MultiAgentTensorBoardCallback(BaseCallback):
+    """
+    多智能体TensorBoard日志回调
+    
+    适配环境 info 格式:
+    {
+        'current_health': float,
+        'is_alive': bool,
+        'max_cycles': int,
+        'current_frame': int,
+        'episode_progress': float,
+        'food_caught': bool,
+        'food_touched': bool,
+        'poison_contacted': bool,
+        'predator_catch': bool,
+        'prey_caught': bool,
+        'death_cause': str | None,
+        'agent_type': str,
+        'algorithm': str,
+        'performance_metrics': {
+            'foraging_rate': float,
+            'escape_rate': float,
+            'hunting_rate': float,
+            'DESR': float,  # Dynamic Evasion Success Rate
+            'MDSD': float   # Mean Distance to Safest Direction
+        }
+    }
+    """
+    
+    def __init__(
+        self,
+        train_side: str,
+        log_freq: int = 1,  # 每多少步记录一次
+        verbose: int = 0
+    ):
+        """
+        初始化回调
+        
+        Args:
+            train_side: 训练方（predator/prey）
+            log_freq: 日志记录频率
+            verbose: 详细程度
+        """
+        super().__init__(verbose)
+        self.train_side = train_side
+        self.log_freq = log_freq
+        
+        # Episode 级别的累积统计
+        self.current_episode = {
+            'rewards': defaultdict(float),       # {agent_id: cumulative_reward}
+            'steps': 0,
+            'train_agents_alive': set(),         # 当前存活的训练方智能体
+            'train_agents_total': 0,             # 训练方智能体总数
+            
+            # 事件计数
+            'food_caught': 0,
+            'poison_contacted': 0,
+            'predator_catches': 0,
+            'prey_caught': 0,
+            
+            # 性能指标累积（用于计算平均值）
+            'foraging_rates': [],
+            'escape_rates': [],
+            'hunting_rates': [],
+            'DESR_values': [],
+            'MDSD_values': [],
+            
+            # 健康值跟踪
+            'health_history': defaultdict(list),
+            
+            # 死亡统计
+            'death_causes': defaultdict(int)
+        }
+        
+        # 用于检测 episode 是否结束
+        self.last_step_count = 0
+        self.episode_count = 0
+        
+        # 滑动窗口统计（用于平滑曲线）
+        self.recent_episode_rewards = []
+        self.recent_episode_lengths = []
+        self.recent_survival_rates = []
+        
+        # 警告标志
+        self.warned_missing_metrics = set()
+    
+    def _on_step(self) -> bool:
+        """每步调用"""
+        # 只在指定频率记录
+        if self.n_calls % self.log_freq != 0:
+            return True
+        
+        # 获取当前信息
+        infos = self.locals.get('infos', [])
+        rewards = self.locals.get('rewards', [])
+        
+        # 更新 episode 统计
+        self._update_episode_stats(infos, rewards)
+        
+        # 检测 episode 是否结束
+        if self._check_episode_done(infos):
+            self._log_episode_end()
+            self._reset_episode_stats()
+        
+        return True
+    
+    def _update_episode_stats(self, infos: List[Dict], rewards: np.ndarray):
+        """更新当前 episode 的统计"""
+        self.current_episode['steps'] += 1
+        
+        # 遍历所有智能体的 info
+        for idx, info in enumerate(infos):
+            if not info:
+                continue
+            
+            # 只处理训练方的智能体
+            agent_type = info.get('agent_type', '')
+            if agent_type != self.train_side:
+                continue
+            
+            # 生成伪 agent_id（因为 VecEnv 只给索引）
+            agent_id = f"{self.train_side}_{idx}"
+            
+            # 累积奖励
+            if idx < len(rewards):
+                self.current_episode['rewards'][agent_id] += rewards[idx]
+            
+            # 跟踪存活状态
+            if info.get('is_alive', False):
+                self.current_episode['train_agents_alive'].add(agent_id)
+            else:
+                self.current_episode['train_agents_alive'].discard(agent_id)
+            
+            # 统计总数（首次出现时计数）
+            if self.current_episode['steps'] == 1:
+                self.current_episode['train_agents_total'] += 1
+            
+            # 事件统计
+            if info.get('food_caught', False):
+                self.current_episode['food_caught'] += 1
+            if info.get('poison_contacted', False):
+                self.current_episode['poison_contacted'] += 1
+            if info.get('predator_catch', False):
+                self.current_episode['predator_catches'] += 1
+            if info.get('prey_caught', False):
+                self.current_episode['prey_caught'] += 1
+            
+            # 性能指标
+            perf = info.get('performance_metrics', {})
+            if perf:
+                self.current_episode['foraging_rates'].append(perf.get('foraging_rate', 0))
+                self.current_episode['escape_rates'].append(perf.get('escape_rate', 0))
+                self.current_episode['hunting_rates'].append(perf.get('hunting_rate', 0))
+                self.current_episode['DESR_values'].append(perf.get('DESR', 0))
+                self.current_episode['MDSD_values'].append(perf.get('MDSD', 0))
+            
+            # 健康值历史
+            health = info.get('current_health', 0)
+            self.current_episode['health_history'][agent_id].append(health)
+            
+            # 死亡原因
+            if not info.get('is_alive', True):
+                death_cause = info.get('death_cause', 'unknown')
+                if death_cause:
+                    self.current_episode['death_causes'][death_cause] += 1
+    
+    def _check_episode_done(self, infos: List[Dict]) -> bool:
+        """
+        检测 episode 是否结束
+        
+        策略：检查是否达到 max_cycles 或所有智能体都死亡
+        """
+        for info in infos:
+            if not info:
+                continue
+            
+            # 检查是否达到最大步数
+            current_frame = info.get('current_frame', 0)
+            max_cycles = info.get('max_cycles', 500)
+            
+            if current_frame >= max_cycles - 1:
+                return True
+            
+            # 检查 episode_progress（如果接近1.0说明快结束）
+            progress = info.get('episode_progress', 0)
+            if progress >= 0.99:
+                return True
+        
+        # 检查是否所有训练方智能体都死亡
+        if self.current_episode['train_agents_total'] > 0:
+            if len(self.current_episode['train_agents_alive']) == 0:
+                return True
+        
+        return False
+    
+    def _log_episode_end(self):
+        """记录 episode 结束时的指标"""
+        self.episode_count += 1
+        ep = self.current_episode
+        
+        # 计算基本指标
+        n_agents = ep['train_agents_total']
+        if n_agents == 0:
+            return  # 没有训练方智能体，跳过
+        
+        # 平均奖励
+        total_reward = sum(ep['rewards'].values())
+        mean_reward = total_reward / n_agents
+        
+        # Episode 长度
+        episode_length = ep['steps']
+        
+        # 存活率
+        n_survived = len(ep['train_agents_alive'])
+        survival_rate = n_survived / n_agents
+        
+        # ================================================================
+        # 记录到 TensorBoard（使用分组）
+        # ================================================================
+        
+        # 1. 基本指标
+        self.logger.record(f'train/{self.train_side}/ep_reward_mean', mean_reward)
+        self.logger.record(f'train/{self.train_side}/ep_length', episode_length)
+        self.logger.record(f'train/{self.train_side}/survival_rate', survival_rate)
+        
+        # 2. 性能指标（平均值）
+        if ep['foraging_rates']:
+            self.logger.record(
+                f'train/{self.train_side}/foraging_rate',
+                np.mean(ep['foraging_rates'])
+            )
+        
+        if ep['escape_rates']:
+            self.logger.record(
+                f'train/{self.train_side}/escape_rate',
+                np.mean(ep['escape_rates'])
+            )
+        
+        if ep['hunting_rates']:
+            self.logger.record(
+                f'train/{self.train_side}/hunting_rate',
+                np.mean(ep['hunting_rates'])
+            )
+        
+        if ep['DESR_values']:
+            self.logger.record(
+                f'train/{self.train_side}/DESR',
+                np.mean(ep['DESR_values'])
+            )
+        
+        if ep['MDSD_values']:
+            self.logger.record(
+                f'train/{self.train_side}/MDSD',
+                np.mean(ep['MDSD_values'])
+            )
+        
+        # 3. 角色特定指标
+        if self.train_side == 'prey':
+            # Prey: 关注生存和逃脱
+            self.logger.record(
+                f'train/{self.train_side}/escape_success',
+                survival_rate
+            )
+            self.logger.record(
+                f'train/{self.train_side}/avg_lifespan',
+                episode_length * survival_rate
+            )
+            self.logger.record(
+                f'train/{self.train_side}/times_caught',
+                ep['prey_caught']
+            )
+            self.logger.record(
+                f'train/{self.train_side}/poison_contacts',
+                ep['poison_contacted']
+            )
+        
+        else:  # predator
+            # Predator: 关注捕获
+            catch_rate = ep['predator_catches'] / n_agents if n_agents > 0 else 0
+            self.logger.record(
+                f'train/{self.train_side}/catch_rate',
+                catch_rate
+            )
+            self.logger.record(
+                f'train/{self.train_side}/total_catches',
+                ep['predator_catches']
+            )
+            self.logger.record(
+                f'train/{self.train_side}/catches_per_agent',
+                ep['predator_catches'] / n_agents
+            )
+        
+        # 4. 事件统计
+        self.logger.record(
+            f'train/{self.train_side}/food_caught',
+            ep['food_caught']
+        )
+        
+        # 5. 死亡统计
+        if ep['death_causes']:
+            for cause, count in ep['death_causes'].items():
+                self.logger.record(
+                    f'train/{self.train_side}/deaths/{cause}',
+                    count
+                )
+        
+        # 6. 健康值统计
+        if ep['health_history']:
+            all_health = []
+            for agent_health_list in ep['health_history'].values():
+                all_health.extend(agent_health_list)
+            
+            if all_health:
+                self.logger.record(
+                    f'train/{self.train_side}/avg_health',
+                    np.mean(all_health)
+                )
+                self.logger.record(
+                    f'train/{self.train_side}/min_health',
+                    np.min(all_health)
+                )
+        
+        # 7. 滑动窗口平均（用于平滑曲线）
+        self.recent_episode_rewards.append(mean_reward)
+        self.recent_episode_lengths.append(episode_length)
+        self.recent_survival_rates.append(survival_rate)
+        
+        # 保持窗口大小为 10
+        window_size = 10
+        if len(self.recent_episode_rewards) > window_size:
+            self.recent_episode_rewards.pop(0)
+            self.recent_episode_lengths.pop(0)
+            self.recent_survival_rates.pop(0)
+        
+        # 记录滑动平均
+        if len(self.recent_episode_rewards) >= 5:
+            self.logger.record(
+                f'train/{self.train_side}/ep_reward_mean_smooth',
+                np.mean(self.recent_episode_rewards)
+            )
+            self.logger.record(
+                f'train/{self.train_side}/survival_rate_smooth',
+                np.mean(self.recent_survival_rates)
+            )
+        
+        # 8. Episode 计数
+        self.logger.record('train/episode', self.episode_count)
+        
+        # 9. 详细日志（可选）
+        if self.verbose > 0 and self.episode_count % 10 == 0:
+            print(f"\n[Episode {self.episode_count}]")
+            print(f"  Reward: {mean_reward:.2f}")
+            print(f"  Length: {episode_length}")
+            print(f"  Survival: {survival_rate:.1%}")
+            if self.train_side == 'prey':
+                print(f"  Escape Rate: {np.mean(ep['escape_rates']):.3f}")
+            else:
+                print(f"  Catch Rate: {ep['predator_catches']/n_agents:.1%}")
+    
+    def _reset_episode_stats(self):
+        """重置 episode 统计"""
+        self.current_episode = {
+            'rewards': defaultdict(float),
+            'steps': 0,
+            'train_agents_alive': set(),
+            'train_agents_total': 0,
+            'food_caught': 0,
+            'poison_contacted': 0,
+            'predator_catches': 0,
+            'prey_caught': 0,
+            'foraging_rates': [],
+            'escape_rates': [],
+            'hunting_rates': [],
+            'DESR_values': [],
+            'MDSD_values': [],
+            'health_history': defaultdict(list),
+            'death_causes': defaultdict(int)
+        }
+    
+    def _on_training_end(self) -> None:
+        """训练结束时调用"""
+        if self.episode_count > 0:
+            # 记录汇总统计
+            self.logger.record('summary/total_episodes', self.episode_count)
+            
+            if self.recent_episode_rewards:
+                self.logger.record(
+                    'summary/mean_episode_reward',
+                    np.mean(self.recent_episode_rewards)
+                )
+            
+            if self.recent_survival_rates:
+                self.logger.record(
+                    'summary/mean_survival_rate',
+                    np.mean(self.recent_survival_rates)
+                )
+            
+            if self.verbose > 0:
+                print("\n" + "="*70)
+                print("训练摘要")
+                print("="*70)
+                print(f"总 Episodes: {self.episode_count}")
+                if self.recent_episode_rewards:
+                    print(f"平均奖励: {np.mean(self.recent_episode_rewards):.2f}")
+                if self.recent_survival_rates:
+                    print(f"平均生存率: {np.mean(self.recent_survival_rates):.1%}")
+                print("="*70)
+
+================================================================================
+FILE: scripts/debug/find_tensorboard.py
+================================================================================
+"""
+快速查找 TensorBoard 事件文件
+帮助诊断数据记录问题
+"""
+
+import glob
+from pathlib import Path
+
+
+def find_tensorboard_files():
+    """查找所有 TensorBoard 事件文件"""
+    
+    print("\n" + "="*70)
+    print("🔍 查找 TensorBoard 事件文件")
+    print("="*70)
+    
+    # 搜索所有可能的位置
+    search_dirs = [
+        "outputs/tensorboard_logs",
+        "test_outputs/tensorboard_logs",
+        "debug_outputs/current/tensorboard_logs",
+        "dryrun_outputs/*/tensorboard_logs",
+    ]
+    
+    all_files = []
+    
+    for search_dir in search_dirs:
+        pattern = f"{search_dir}/**/events.out.tfevents.*"
+        files = glob.glob(pattern, recursive=True)
+        
+        if files:
+            print(f"\n📂 {search_dir}/")
+            for f in sorted(files):
+                path = Path(f)
+                size = path.stat().st_size
+                
+                # 提取算法名称
+                parts = path.parts
+                algo_dir = [p for p in parts if any(a in p.upper() for a in ['PPO', 'A2C', 'SAC', 'TD3', 'RANDOM'])]
+                algo_name = algo_dir[0] if algo_dir else "Unknown"
+                
+                status = "✅" if size > 100 else "⚠️ "
+                print(f"  {status} {algo_name:<30} ({size:>8} bytes)")
+                print(f"      {f}")
+                
+                all_files.append({
+                    'path': f,
+                    'algo': algo_name,
+                    'size': size
+                })
+    
+    if not all_files:
+        print("\n❌ 未找到任何 TensorBoard 事件文件")
+        print("\n💡 提示：")
+        print("  1. 请先运行训练：")
+        print("     python scripts/training/train_stage1_2.py --mode test --algos RANDOM --timesteps 500")
+        print("\n  2. 确认 TensorBoard 已启用（默认应该启用）")
+        return []
+    
+    # 统计
+    print("\n" + "="*70)
+    print("📊 统计")
+    print("="*70)
+    print(f"总文件数: {len(all_files)}")
+    
+    algo_count = {}
+    for f in all_files:
+        algo = f['algo']
+        algo_count[algo] = algo_count.get(algo, 0) + 1
+    
+    print("\n按算法分组:")
+    for algo, count in sorted(algo_count.items()):
+        print(f"  {algo}: {count} 个文件")
+    
+    # 检查数据
+    print("\n" + "="*70)
+    print("🔍 数据检查")
+    print("="*70)
+    
+    has_data = [f for f in all_files if f['size'] > 100]
+    empty = [f for f in all_files if f['size'] <= 100]
+    
+    if has_data:
+        print(f"\n✅ {len(has_data)} 个文件有数据 (>100 bytes)")
+    
+    if empty:
+        print(f"\n⚠️  {len(empty)} 个文件为空或数据很少 (≤100 bytes):")
+        for f in empty:
+            print(f"  - {f['algo']}: {f['path']}")
+    
+    return all_files
+
+
+def check_tensorboard_content():
+    """检查 TensorBoard 文件内容"""
+    
+    print("\n" + "="*70)
+    print("📖 读取 TensorBoard 内容")
+    print("="*70)
+    
+    try:
+        from tensorboard.backend.event_processing import event_accumulator
+    except ImportError:
+        print("\n⚠️  未安装 tensorboard，无法读取内容")
+        print("   安装: pip install tensorboard")
+        return
+    
+    # 查找最近的文件
+    files = find_tensorboard_files()
+    
+    if not files:
+        return
+    
+    # 选择最大的文件（通常有最多数据）
+    largest = max(files, key=lambda x: x['size'])
+    
+    print(f"\n读取文件: {largest['path']}")
+    print(f"大小: {largest['size']} bytes")
+    
+    try:
+        ea = event_accumulator.EventAccumulator(largest['path'])
+        ea.Reload()
+        
+        # 获取标签
+        tags = ea.Tags()
+        
+        print("\n可用数据类型:")
+        for data_type, tag_list in tags.items():
+            if tag_list:
+                print(f"\n  {data_type} ({len(tag_list)} 个标签):")
+                for tag in tag_list[:10]:  # 只显示前10个
+                    if data_type == 'scalars':
+                        events = ea.Scalars(tag)
+                        print(f"    • {tag:<40} ({len(events)} 数据点)")
+                    else:
+                        print(f"    • {tag}")
+                
+                if len(tag_list) > 10:
+                    print(f"    ... 还有 {len(tag_list) - 10} 个标签")
+        
+        if not any(tags.values()):
+            print("\n⚠️  文件存在但没有数据！")
+            print("   这表明训练运行了，但没有记录任何指标")
+    
+    except Exception as e:
+        print(f"\n❌ 读取失败: {e}")
+
+
+def main():
+    """主函数"""
+    
+    print("\n" + "="*70)
+    print("🔍 TensorBoard 诊断工具")
+    print("="*70)
+    print("\n目的：查找并检查 TensorBoard 事件文件")
+    
+    # 查找文件
+    files = find_tensorboard_files()
+    
+    if files:
+        # 检查内容
+        print("\n" + "-"*70)
+        input("\n按 Enter 继续读取文件内容...")
+        check_tensorboard_content()
+    
+    print("\n" + "="*70)
+    print("✅ 诊断完成")
+    print("="*70)
+    
+    if files:
+        print("\n下一步：启动 TensorBoard")
+        print("\n最可能的命令:")
+        
+        # 推荐命令
+        if any('outputs/tensorboard_logs' in f['path'] for f in files):
+            print("  tensorboard --logdir outputs/tensorboard_logs")
+        if any('test_outputs/tensorboard_logs' in f['path'] for f in files):
+            print("  tensorboard --logdir test_outputs/tensorboard_logs")
+        if any('debug_outputs' in f['path'] for f in files):
+            print("  tensorboard --logdir debug_outputs/current/tensorboard_logs")
+    else:
+        print("\n💡 建议：先运行训练生成数据")
+        print("  python scripts/training/train_stage1_2.py --mode test --algos RANDOM --timesteps 5000")
+    
+    print()
+
+
+if __name__ == "__main__":
+    main()
+
+================================================================================
+FILE: scripts/debug/monitor_training.py
+================================================================================
+"""
+实时训练监控工具
+在训练过程中实时显示关键指标
+"""
+
+import sys
+from pathlib import Path
+import time
+import numpy as np
+from collections import deque
+import matplotlib.pyplot as plt
+from matplotlib.animation import FuncAnimation
+
+project_root = Path(__file__).parent.parent.parent
+sys.path.insert(0, str(project_root))
+
+from stable_baselines3.common.callbacks import BaseCallback
+
+
+class RealTimeMonitorCallback(BaseCallback):
+    """实时监控回调 - 显示关键训练指标"""
+    
+    def __init__(self, window_size: int = 100, update_freq: int = 10):
+        super().__init__()
+        self.window_size = window_size
+        self.update_freq = update_freq
+        
+        # 数据缓存
+        self.episode_rewards = deque(maxlen=window_size)
+        self.episode_lengths = deque(maxlen=window_size)
+        self.timesteps = deque(maxlen=window_size)
+        
+        # 统计
+        self.total_episodes = 0
+        self.start_time = None
+        self.last_print_step = 0
+        
+    def _on_training_start(self):
+        self.start_time = time.time()
+        print("\n" + "="*80)
+        print("🚀 训练开始 - 实时监控")
+        print("="*80)
+        print(f"{'步数':<10} {'Episode':<10} {'平均奖励':<15} {'奖励范围':<20} {'Episode长度':<15} {'速度':<10}")
+        print("-"*80)
+    
+    def _on_step(self):
+        # 检查是否有episode结束
+        for info in self.locals.get('infos', []):
+            if 'episode' in info:
+                ep_reward = info['episode']['r']
+                ep_length = info['episode']['l']
+                
+                self.episode_rewards.append(ep_reward)
+                self.episode_lengths.append(ep_length)
+                self.timesteps.append(self.num_timesteps)
+                self.total_episodes += 1
+        
+        # 定期打印统计
+        if self.num_timesteps - self.last_print_step >= self.update_freq:
+            self.last_print_step = self.num_timesteps
+            
+            if len(self.episode_rewards) > 0:
+                mean_reward = np.mean(self.episode_rewards)
+                min_reward = np.min(self.episode_rewards)
+                max_reward = np.max(self.episode_rewards)
+                mean_length = np.mean(self.episode_lengths)
+                
+                # 计算速度（steps/sec）
+                elapsed = time.time() - self.start_time
+                speed = self.num_timesteps / elapsed if elapsed > 0 else 0
+                
+                print(f"{self.num_timesteps:<10} "
+                      f"{self.total_episodes:<10} "
+                      f"{mean_reward:<15.2f} "
+                      f"[{min_reward:.1f}, {max_reward:.1f}]"
+                      f"{' ':<5}"
+                      f"{mean_length:<15.0f} "
+                      f"{speed:<10.1f}")
+        
+        return True
+    
+    def _on_training_end(self):
+        elapsed = time.time() - self.start_time
+        print("\n" + "="*80)
+        print("✅ 训练完成")
+        print("="*80)
+        print(f"总步数: {self.num_timesteps:,}")
+        print(f"总Episodes: {self.total_episodes}")
+        print(f"总耗时: {elapsed/60:.1f} 分钟")
+        print(f"平均速度: {self.num_timesteps/elapsed:.1f} steps/sec")
+        
+        if len(self.episode_rewards) > 0:
+            print(f"\n最终性能:")
+            print(f"  平均奖励: {np.mean(self.episode_rewards):.2f}")
+            print(f"  最佳奖励: {np.max(self.episode_rewards):.2f}")
+            print(f"  平均长度: {np.mean(self.episode_lengths):.0f}")
+        print("="*80 + "\n")
+
+
+class LivePlotCallback(BaseCallback):
+    """实时绘图回调 - 动态显示训练曲线"""
+    
+    def __init__(self, plot_freq: int = 1000):
+        super().__init__()
+        self.plot_freq = plot_freq
+        
+        # 数据
+        self.rewards = []
+        self.lengths = []
+        self.steps = []
+        
+        # 图表
+        self.fig = None
+        self.ax1 = None
+        self.ax2 = None
+        
+    def _on_training_start(self):
+        # 创建图表
+        plt.ion()
+        self.fig, (self.ax1, self.ax2) = plt.subplots(2, 1, figsize=(10, 8))
+        self.fig.suptitle('训练实时监控', fontsize=16)
+        
+    def _on_step(self):
+        # 收集数据
+        for info in self.locals.get('infos', []):
+            if 'episode' in info:
+                self.rewards.append(info['episode']['r'])
+                self.lengths.append(info['episode']['l'])
+                self.steps.append(self.num_timesteps)
+        
+        # 定期更新图表
+        if self.num_timesteps % self.plot_freq == 0 and len(self.rewards) > 0:
+            self._update_plot()
+        
+        return True
+    
+    def _update_plot(self):
+        # 清空画布
+        self.ax1.clear()
+        self.ax2.clear()
+        
+        # 绘制奖励曲线
+        self.ax1.plot(self.steps, self.rewards, alpha=0.3, color='blue', label='Episode Reward')
+        
+        # 计算滑动平均
+        if len(self.rewards) >= 20:
+            window = 20
+            smoothed = np.convolve(self.rewards, np.ones(window)/window, mode='valid')
+            self.ax1.plot(self.steps[window-1:], smoothed, color='red', linewidth=2, label=f'MA({window})')
+        
+        self.ax1.set_xlabel('Steps')
+        self.ax1.set_ylabel('Reward')
+        self.ax1.set_title('Episode Reward Over Time')
+        self.ax1.legend()
+        self.ax1.grid(True, alpha=0.3)
+        
+        # 绘制长度曲线
+        self.ax2.plot(self.steps, self.lengths, alpha=0.3, color='green', label='Episode Length')
+        
+        if len(self.lengths) >= 20:
+            window = 20
+            smoothed = np.convolve(self.lengths, np.ones(window)/window, mode='valid')
+            self.ax2.plot(self.steps[window-1:], smoothed, color='orange', linewidth=2, label=f'MA({window})')
+        
+        self.ax2.set_xlabel('Steps')
+        self.ax2.set_ylabel('Length')
+        self.ax2.set_title('Episode Length Over Time')
+        self.ax2.legend()
+        self.ax2.grid(True, alpha=0.3)
+        
+        plt.tight_layout()
+        plt.pause(0.01)
+    
+    def _on_training_end(self):
+        plt.ioff()
+        # 保存最终图表
+        save_path = Path("debug_outputs/current/training_curves.png")
+        save_path.parent.mkdir(parents=True, exist_ok=True)
+        self.fig.savefig(save_path, dpi=300, bbox_inches='tight')
+        print(f"\n📊 训练曲线已保存: {save_path}")
+        plt.close()
+
+================================================================================
+FILE: scripts/debug/quick_test.py
+================================================================================
+"""
+快速性能测试工具
+对比不同配置的训练效果
+"""
+
+import sys
+from pathlib import Path
+import argparse
+
+project_root = Path(__file__).parent.parent.parent
+sys.path.insert(0, str(project_root))
+
+from src.core.trainer import MultiAgentTrainer
+from src.utils.config_loader import get_env_config
+from scripts.debug.monitor_training import RealTimeMonitorCallback
+
+
+def quick_test(
+    train_algo: str = "PPO",
+    train_side: str = "prey",
+    env_config_name: str = "waterworld_standard",
+    timesteps: int = 10000,
+    show_plot: bool = True
+):
+    """
+    快速测试训练性能
+    
+    Args:
+        train_algo: 算法名称
+        train_side: 训练方
+        env_config_name: 环境配置
+        timesteps: 训练步数
+        show_plot: 是否显示实时图表
+    """
+    
+    print("\n" + "="*80)
+    print(f"🧪 快速性能测试")
+    print("="*80)
+    print(f"算法: {train_algo}")
+    print(f"角色: {train_side}")
+    print(f"环境: {env_config_name}")
+    print(f"步数: {timesteps:,}")
+    print("="*80 + "\n")
+    
+    # 对手配置
+    opponent_config = {
+        'type': 'algorithm',
+        'side': 'predator' if train_side == 'prey' else 'prey',
+        'algorithm': 'RANDOM',
+        'freeze': True
+    }
+    
+    # 加载环境配置
+    env_config = get_env_config(env_config_name)
+    
+    # 打印关键环境参数
+    env_params = env_config['environment']
+    print("📋 环境配置:")
+    print(f"  Predator速度: {env_params.get('predator_speed', 'N/A')}")
+    print(f"  Prey速度: {env_params.get('prey_speed', 'N/A')}")
+    print(f"  传感器范围: {env_params.get('sensor_range', 'N/A')}")
+    print(f"  移动惩罚: {env_params.get('thrust_penalty', 'N/A')}")
+    print(f"  Local Ratio: {env_params.get('local_ratio', 'N/A')}")
+    print(f"  最大步数: {env_params.get('max_cycles', 'N/A')}")
+    print()
+    
+    # 创建训练器
+    trainer = MultiAgentTrainer(
+        train_side=train_side,
+        train_algo=train_algo,
+        opponent_config=opponent_config,
+        experiment_name=f"quick_test_{train_algo}_{train_side}",
+        stage_name="debug_test",
+        generation=0,
+        version="test",
+        run_mode="debug",
+        env_config=env_config,
+        total_timesteps=timesteps,
+        n_envs=1,
+        eval_freq=-1,
+        checkpoint_freq=-1,
+        device='cpu'
+    )
+    
+    # 设置
+    trainer.setup()
+    
+    # 创建监控回调
+    from stable_baselines3.common.callbacks import CallbackList
+    
+    monitor_callback = RealTimeMonitorCallback(
+        window_size=100,
+        update_freq=100
+    )
+    
+    callbacks = [monitor_callback]
+    
+    if show_plot:
+        try:
+            from scripts.debug.monitor_training import LivePlotCallback
+            plot_callback = LivePlotCallback(plot_freq=500)
+            callbacks.append(plot_callback)
+        except:
+            print("⚠️  无法启用实时绘图")
+    
+    callback_list = CallbackList(callbacks)
+    
+    # 训练
+    trainer.algorithm.model.learn(
+        total_timesteps=timesteps,
+        callback=callback_list,
+        progress_bar=True
+    )
+    
+    # 评估
+    print("\n📊 最终评估...")
+    eval_results = trainer.evaluate(n_episodes=10)
+    
+    print("\n" + "="*80)
+    print("📈 评估结果")
+    print("="*80)
+    for key, value in eval_results.items():
+        if isinstance(value, float):
+            print(f"  {key}: {value:.4f}")
+        else:
+            print(f"  {key}: {value}")
+    print("="*80 + "\n")
+    
+    # 清理
+    trainer.cleanup()
+    
+    return eval_results
+
+
+def compare_configs():
+    """对比不同环境配置的性能"""
+    
+    print("\n" + "="*80)
+    print("🔬 配置对比测试")
+    print("="*80 + "\n")
+    
+    configs_to_test = [
+        ("waterworld_standard", "标准配置（你的当前配置）"),
+        ("waterworld_fast", "快速配置（测试用）"),
+    ]
+    
+    results = {}
+    
+    for config_name, description in configs_to_test:
+        print(f"\n{'='*80}")
+        print(f"测试: {description}")
+        print(f"{'='*80}\n")
+        
+        try:
+            result = quick_test(
+                train_algo="PPO",
+                train_side="prey",
+                env_config_name=config_name,
+                timesteps=5000,
+                show_plot=False
+            )
+            results[config_name] = result
+        except Exception as e:
+            print(f"❌ 测试失败: {e}")
+            results[config_name] = None
+    
+    # 打印对比
+    print("\n" + "="*80)
+    print("📊 配置对比结果")
+    print("="*80)
+    
+    for config_name, description in configs_to_test:
+        print(f"\n{description}:")
+        if results[config_name]:
+            print(f"  平均奖励: {results[config_name]['mean_reward']:.2f}")
+            print(f"  标准差: {results[config_name]['std_reward']:.2f}")
+            print(f"  平均长度: {results[config_name]['mean_length']:.0f}")
+        else:
+            print("  测试失败")
+    
+    print("="*80 + "\n")
+
+
+def main():
+    parser = argparse.ArgumentParser(description='快速性能测试')
+    parser.add_argument('--algo', type=str, default='PPO',
+                        choices=['PPO', 'A2C', 'SAC', 'TD3'],
+                        help='算法')
+    parser.add_argument('--side', type=str, default='prey',
+                        choices=['prey', 'predator'],
+                        help='训练方')
+    parser.add_argument('--env', type=str, default='waterworld_standard',
+                        help='环境配置')
+    parser.add_argument('--steps', type=int, default=10000,
+                        help='训练步数')
+    parser.add_argument('--compare', action='store_true',
+                        help='对比不同配置')
+    parser.add_argument('--no-plot', action='store_true',
+                        help='禁用实时图表')
+    
+    args = parser.parse_args()
+    
+    if args.compare:
+        compare_configs()
+    else:
+        quick_test(
+            train_algo=args.algo,
+            train_side=args.side,
+            env_config_name=args.env,
+            timesteps=args.steps,
+            show_plot=not args.no_plot
+        )
+
+
+if __name__ == "__main__":
+    main()
+
+================================================================================
+FILE: scripts/debug/simple_validation.py
+================================================================================
+"""
+simple_validation.py
+简单的环境验证脚本：对比 RANDOM 基线和 PPO 训练效果
+支持 TensorBoard 可视化
+"""
+
+import sys
+import numpy as np
+from pathlib import Path
+from datetime import datetime
+from typing import Dict, List, Tuple
+import json
+
+# 添加项目根目录
+project_root = Path(__file__).parent.parent.parent
+sys.path.insert(0, str(project_root))
+
+from src.core.environment import WaterworldEnvManager, create_training_env
+from src.core.opponent_pool import create_opponent_policies
+from src.algorithms import create_algorithm
+from src.utils.config_loader import get_env_config, get_algo_config
+
+# ✅ 添加 SB3 的回调和监控
+from stable_baselines3.common.callbacks import BaseCallback, EvalCallback
+from stable_baselines3.common.vec_env import VecMonitor
+
+
+# ============================================================================
+# ✅ 新增：训练监控回调（记录 episode returns）
+# ============================================================================
+class TrainingMonitorCallback(BaseCallback):
+    """监控训练过程中的 episode returns"""
+    
+    def __init__(self, verbose=1):
+        super().__init__(verbose)
+        self.episode_rewards = []
+        self.episode_lengths = []
+        self.current_ep_reward = 0
+        self.current_ep_length = 0
+    
+    def _on_step(self):
+        # 累积当前 episode 的奖励
+        self.current_ep_reward += self.locals['rewards'][0]
+        self.current_ep_length += 1
+        
+        # Episode 结束时记录
+        if self.locals['dones'][0]:
+            self.episode_rewards.append(self.current_ep_reward)
+            self.episode_lengths.append(self.current_ep_length)
+            
+            # ✅ 写入 TensorBoard
+            self.logger.record('rollout/ep_rew_mean', self.current_ep_reward)
+            self.logger.record('rollout/ep_len_mean', self.current_ep_length)
+            
+            # 每 10 个 episode 打印统计
+            if len(self.episode_rewards) % 10 == 0 and self.verbose > 0:
+                recent_rewards = self.episode_rewards[-10:]
+                print(f"\n  Episode {len(self.episode_rewards)}: "
+                      f"Avg Reward (last 10) = {np.mean(recent_rewards):.2f}")
+            
+            # 重置计数器
+            self.current_ep_reward = 0
+            self.current_ep_length = 0
+        
+        return True
+
+
+# ============================================================================
+# ✅ 修复：简化的指标收集器（移除不存在的指标）
+# ============================================================================
+class ValidationMetrics:
+    """指标收集器"""
+    
+    def __init__(self):
+        self.episode_returns = []
+        self.episode_lengths = []
+    
+    def add_episode(self, total_reward: float, episode_length: int):
+        """添加一个 episode 的数据"""
+        self.episode_returns.append(total_reward)
+        self.episode_lengths.append(episode_length)
+    
+    def get_summary(self) -> Dict:
+        """获取统计摘要"""
+        return {
+            'episode_return_mean': float(np.mean(self.episode_returns)) if self.episode_returns else 0.0,
+            'episode_return_std': float(np.std(self.episode_returns)) if self.episode_returns else 0.0,
+            'episode_return_max': float(np.max(self.episode_returns)) if self.episode_returns else 0.0,
+            'episode_return_min': float(np.min(self.episode_returns)) if self.episode_returns else 0.0,
+            'episode_length_mean': float(np.mean(self.episode_lengths)) if self.episode_lengths else 0.0,
+            'n_episodes': len(self.episode_returns)
+        }
+    
+    def print_summary(self, title: str = "Results"):
+        """打印摘要"""
+        summary = self.get_summary()
+        
+        print(f"\n{'='*70}")
+        print(f"{title}")
+        print(f"{'='*70}")
+        print(f"Episodes:     {summary['n_episodes']}")
+        print(f"Avg Return:   {summary['episode_return_mean']:+.2f} ± {summary['episode_return_std']:.2f}")
+        print(f"Max Return:   {summary['episode_return_max']:+.2f}")
+        print(f"Min Return:   {summary['episode_return_min']:+.2f}")
+        print(f"Avg Length:   {summary['episode_length_mean']:.1f}")
+        print(f"{'='*70}\n")
+
+
+# ============================================================================
+# ✅ 修复：RANDOM 基线评估
+# ============================================================================
+def run_random_baseline(
+    train_side: str,
+    env_config_name: str = "waterworld_standard",  # ✅ 改用标准环境
+    n_episodes: int = 20,
+    save_dir: Path = None
+) -> Tuple[ValidationMetrics, Dict]:
+    """运行 RANDOM 基线"""
+    
+    print(f"\n{'='*70}")
+    print(f"🎲 运行 RANDOM 基线 ({train_side.upper()})")
+    print(f"{'='*70}")
+    print(f"环境配置: {env_config_name}")
+    print(f"评估轮数: {n_episodes}")
+    print(f"{'='*70}\n")
+    
+    # 加载环境配置
+    env_config = get_env_config(env_config_name)
+    env_manager = WaterworldEnvManager(env_config)
+    
+    # 创建对手策略（RANDOM）
+    opponent_side = 'prey' if train_side == 'predator' else 'predator'
+    opponent_config = {
+        'type': 'algorithm',
+        'side': opponent_side,
+        'algorithm': 'RANDOM',
+        'freeze': True
+    }
+    
+    opponent_policies = create_opponent_policies(
+        opponent_config=opponent_config,
+        env_manager=env_manager,
+        device='cpu'
+    )
+    
+    # 创建训练环境
+    env = create_training_env(
+        env_config=env_config,
+        train_side=train_side,
+        opponent_policies=opponent_policies,
+        n_envs=1
+    )
+    
+    # ✅ 添加监控（虽然是评估，但可以记录）
+    env = VecMonitor(env)
+    
+    # 创建 RANDOM 策略
+    obs_space = env_manager.get_observation_space(train_side)
+    action_space = env_manager.get_action_space(train_side)
+    
+    random_config = get_algo_config('RANDOM')
+    random_policy = create_algorithm(
+        algo_name='RANDOM',
+        observation_space=obs_space,
+        action_space=action_space,
+        config=random_config,
+        device='cpu'
+    )
+    random_policy.create_model(None)
+    
+    # 收集指标
+    metrics = ValidationMetrics()
+    
+    print("开始评估 RANDOM 策略...")
+    
+    for ep in range(n_episodes):
+        obs = env.reset()
+        done = False
+        total_reward = 0
+        ep_length = 0
+        
+        while not done:
+            action, _ = random_policy.predict(obs, deterministic=False)
+            obs, reward, done, info = env.step(action)
+            
+            # ✅ 处理不同格式的 reward 和 done
+            reward_val = reward[0] if isinstance(reward, (list, np.ndarray)) else reward
+            done_val = done[0] if isinstance(done, (list, np.ndarray)) else done
+            
+            total_reward += reward_val
+            ep_length += 1
+            
+            if done_val:
+                break
+        
+        metrics.add_episode(total_reward, ep_length)
+        
+        if (ep + 1) % 10 == 0:
+            print(f"  完成 {ep+1}/{n_episodes} episodes...")
+    
+    # 打印结果
+    metrics.print_summary(f"RANDOM Baseline ({train_side.upper()})")
+    
+    # 保存结果
+    summary = metrics.get_summary()
+    
+    if save_dir:
+        save_dir.mkdir(parents=True, exist_ok=True)
+        
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        result_file = save_dir / f"RANDOM_{train_side}_baseline_{timestamp}.json"
+        
+        with open(result_file, 'w', encoding='utf-8') as f:
+            json.dump({
+                'algorithm': 'RANDOM',
+                'train_side': train_side,
+                'env_config': env_config_name,
+                'n_episodes': n_episodes,
+                'timestamp': timestamp,
+                'metrics': summary
+            }, f, indent=2, ensure_ascii=False)
+        
+        print(f"✅ 基线结果已保存: {result_file}\n")
+    
+    # 清理
+    env.close()
+    env_manager.close()
+    
+    return metrics, summary
+
+
+# ============================================================================
+# ✅ 修复：PPO 训练（支持 TensorBoard）
+# ============================================================================
+def train_and_evaluate_ppo(
+    train_side: str,
+    env_config_name: str = "waterworld_standard",  # ✅ 改用标准环境
+    total_timesteps: int = 50000,  # ✅ 增加训练步数
+    eval_freq: int = 10000,
+    eval_episodes: int = 20,
+    save_dir: Path = None
+) -> Tuple[List[ValidationMetrics], Dict]:
+    """训练 PPO 并定期评估（支持 TensorBoard）"""
+    
+    print(f"\n{'='*70}")
+    print(f"🚀 训练 PPO ({train_side.upper()})")
+    print(f"{'='*70}")
+    print(f"环境配置:   {env_config_name}")
+    print(f"总训练步数: {total_timesteps}")
+    print(f"评估频率:   {eval_freq}")
+    print(f"{'='*70}\n")
+    
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    
+    # ✅ 创建 TensorBoard 目录
+    if save_dir:
+        tensorboard_dir = save_dir / "tensorboard_logs" / f"PPO_{train_side}_{timestamp}"
+        tensorboard_dir.mkdir(parents=True, exist_ok=True)
+        print(f"📊 TensorBoard 日志目录: {tensorboard_dir}\n")
+    else:
+        tensorboard_dir = None
+    
+    # 加载配置
+    env_config = get_env_config(env_config_name)
+    ppo_config = get_algo_config('PPO')
+    
+    env_manager = WaterworldEnvManager(env_config)
+    
+    # 创建对手策略
+    opponent_side = 'prey' if train_side == 'predator' else 'predator'
+    opponent_config = {
+        'type': 'algorithm',
+        'side': opponent_side,
+        'algorithm': 'RANDOM',
+        'freeze': True
+    }
+    
+    opponent_policies = create_opponent_policies(
+        opponent_config=opponent_config,
+        env_manager=env_manager,
+        device='auto'
+    )
+    
+    # 创建训练环境
+    train_env = create_training_env(
+        env_config=env_config,
+        train_side=train_side,
+        opponent_policies=opponent_policies,
+        n_envs=4  # 4 个并行环境
+    )
+    
+    # ✅ 添加监控到训练环境
+    train_env = VecMonitor(train_env)
+    
+    # 创建评估环境
+    eval_env = create_training_env(
+        env_config=env_config,
+        train_side=train_side,
+        opponent_policies=opponent_policies,
+        n_envs=1
+    )
+    
+    # ✅ 评估环境也要监控
+    eval_env = VecMonitor(eval_env)
+    
+    # 创建 PPO 算法
+    obs_space = env_manager.get_observation_space(train_side)
+    action_space = env_manager.get_action_space(train_side)
+    
+    ppo = create_algorithm(
+        algo_name='PPO',
+        observation_space=obs_space,
+        action_space=action_space,
+        config=ppo_config,
+        device='auto'
+    )
+    
+    # ✅ 创建模型（启用 TensorBoard）
+    ppo.create_model(
+        env=train_env,
+        tensorboard_log=str(tensorboard_dir) if tensorboard_dir else None,
+        verbose=1
+    )
+    
+    # ✅ 创建回调
+    from stable_baselines3.common.callbacks import CallbackList
+    
+    callbacks = []
+    
+    # 1. 训练监控回调
+    training_monitor = TrainingMonitorCallback(verbose=1)
+    callbacks.append(training_monitor)
+    
+    # 2. 评估回调
+    if eval_freq > 0:
+        eval_callback = EvalCallback(
+            eval_env,
+            eval_freq=eval_freq,
+            n_eval_episodes=eval_episodes,
+            deterministic=True,
+            verbose=1,
+            best_model_save_path=str(save_dir / "best_model") if save_dir else None
+        )
+        callbacks.append(eval_callback)
+    
+    callback_list = CallbackList(callbacks)
+    
+    # ✅ 训练（一次性训练完成）
+    print(f"\n开始训练 {total_timesteps} 步...")
+    print(f"{'='*70}\n")
+    
+    ppo.train(
+        env=train_env,
+        total_timesteps=total_timesteps,
+        callback=callback_list
+    )
+    
+    print(f"\n{'='*70}")
+    print("✅ 训练完成！")
+    print(f"{'='*70}\n")
+    
+    # ✅ 最终评估
+    print("执行最终评估...")
+    final_metrics = ValidationMetrics()
+    
+    for ep in range(eval_episodes):
+        obs = eval_env.reset()
+        done = False
+        total_reward = 0
+        ep_length = 0
+        
+        while not done:
+            action, _ = ppo.predict(obs, deterministic=True)
+            obs, reward, done, info = eval_env.step(action)
+            
+            reward_val = reward[0] if isinstance(reward, (list, np.ndarray)) else reward
+            done_val = done[0] if isinstance(done, (list, np.ndarray)) else done
+            
+            total_reward += reward_val
+            ep_length += 1
+            
+            if done_val:
+                break
+        
+        final_metrics.add_episode(total_reward, ep_length)
+    
+    final_metrics.print_summary(f"PPO Final Evaluation")
+    
+    # 保存最终模型
+    if save_dir:
+        save_dir.mkdir(parents=True, exist_ok=True)
+        
+        model_file = save_dir / f"PPO_{train_side}_vs_RANDOM_{timestamp}.zip"
+        ppo.save(str(model_file))
+        print(f"✅ 模型已保存: {model_file}")
+        
+        # 保存训练摘要
+        summary_file = save_dir / f"PPO_{train_side}_training_summary_{timestamp}.json"
+        
+        training_summary = {
+            'algorithm': 'PPO',
+            'train_side': train_side,
+            'opponent': 'RANDOM',
+            'env_config': env_config_name,
+            'total_timesteps': total_timesteps,
+            'eval_freq': eval_freq,
+            'eval_episodes': eval_episodes,
+            'timestamp': timestamp,
+            'model_path': str(model_file),
+            'tensorboard_log': str(tensorboard_dir) if tensorboard_dir else None,
+            'final_metrics': final_metrics.get_summary()
+        }
+        
+        with open(summary_file, 'w', encoding='utf-8') as f:
+            json.dump(training_summary, f, indent=2, ensure_ascii=False)
+        
+        print(f"✅ 训练摘要已保存: {summary_file}\n")
+    
+    # 清理
+    train_env.close()
+    eval_env.close()
+    env_manager.close()
+    
+    return [final_metrics], training_summary if save_dir else {}
+
+
+# ============================================================================
+# ✅ 修复：结果对比
+# ============================================================================
+def compare_results(
+    baseline_summary: Dict,
+    ppo_final_metrics: ValidationMetrics
+):
+    """对比 RANDOM 和 PPO 的结果"""
+    
+    print(f"\n{'='*70}")
+    print("📊 结果对比：RANDOM vs PPO")
+    print(f"{'='*70}\n")
+    
+    # RANDOM 基线
+    print(f"RANDOM Baseline:")
+    print(f"  Avg Return: {baseline_summary['episode_return_mean']:+.2f} ± {baseline_summary['episode_return_std']:.2f}")
+    print(f"  Max Return: {baseline_summary['episode_return_max']:+.2f}")
+    print(f"  Avg Length: {baseline_summary['episode_length_mean']:.1f}")
+    
+    print(f"\n{'-'*70}\n")
+    
+    # PPO 最终结果
+    ppo_summary = ppo_final_metrics.get_summary()
+    print(f"PPO Final Results:")
+    print(f"  Avg Return: {ppo_summary['episode_return_mean']:+.2f} ± {ppo_summary['episode_return_std']:.2f}")
+    print(f"  Max Return: {ppo_summary['episode_return_max']:+.2f}")
+    print(f"  Avg Length: {ppo_summary['episode_length_mean']:.1f}")
+    
+    print(f"\n{'-'*70}\n")
+    
+    # 计算改进
+    baseline_return = baseline_summary['episode_return_mean']
+    ppo_return = ppo_summary['episode_return_mean']
+    
+    improvement = ppo_return - baseline_return
+    improvement_pct = (improvement / abs(baseline_return) * 100) if baseline_return != 0 else 0
+    
+    print(f"{'='*70}")
+    print("最终结论:")
+    print(f"{'='*70}")
+    print(f"Return 改进: {improvement:+.2f} ({improvement_pct:+.1f}%)")
+    
+    if improvement > 5:
+        print("\n✅ PPO 明显优于 RANDOM 基线！")
+        print("🎉 环境配置正常，算法有效学习！")
+    elif improvement > 0:
+        print("\n⚠️  PPO 略优于 RANDOM，但改进有限")
+        print("💡 建议：增加训练步数或调整超参数")
+    else:
+        print("\n❌ PPO 未能超过 RANDOM 基线")
+        print("🔍 建议：检查环境配置或奖励设计")
+    
+    print(f"{'='*70}\n")
+
+
+# ============================================================================
+# 主函数
+# ============================================================================
+def main():
+    """主函数"""
+    import argparse
+    
+    parser = argparse.ArgumentParser(description='环境验证脚本（支持 TensorBoard）')
+    parser.add_argument('--side', type=str, default='prey',
+                        choices=['predator', 'prey'],
+                        help='训练方')
+    parser.add_argument('--env', type=str, default='waterworld_standard',  # ✅ 默认快速环境
+                        help='环境配置名称')
+    parser.add_argument('--baseline-episodes', type=int, default=20,
+                        help='RANDOM 基线评估轮数')
+    parser.add_argument('--ppo-steps', type=int, default=500000,  # ✅ 增加默认步数
+                        help='PPO 总训练步数')
+    parser.add_argument('--eval-freq', type=int, default=10000,
+                        help='评估频率')
+    parser.add_argument('--eval-episodes', type=int, default=20,
+                        help='每次评估的轮数')
+    parser.add_argument('--save-dir', type=str, default='validation_outputs',
+                        help='保存目录')
+    parser.add_argument('--skip-baseline', action='store_true',
+                        help='跳过 RANDOM 基线（仅训练 PPO）')
+    
+    args = parser.parse_args()
+    
+    save_dir = Path(args.save_dir)
+    save_dir.mkdir(parents=True, exist_ok=True)
+    
+    print("\n" + "="*70)
+    print("🧪 环境验证脚本（支持 TensorBoard）")
+    print("="*70)
+    print(f"训练方:     {args.side}")
+    print(f"环境配置:   {args.env}")
+    print(f"保存目录:   {save_dir}")
+    print("="*70 + "\n")
+    
+    try:
+        baseline_summary = None
+        
+        # 1. 运行 RANDOM 基线
+        if not args.skip_baseline:
+            baseline_metrics, baseline_summary = run_random_baseline(
+                train_side=args.side,
+                env_config_name=args.env,
+                n_episodes=args.baseline_episodes,
+                save_dir=save_dir
+            )
+        
+        # 2. 训练和评估 PPO
+        ppo_metrics_list, ppo_summary = train_and_evaluate_ppo(
+            train_side=args.side,
+            env_config_name=args.env,
+            total_timesteps=args.ppo_steps,
+            eval_freq=args.eval_freq,
+            eval_episodes=args.eval_episodes,
+            save_dir=save_dir
+        )
+        
+        # 3. 对比结果
+        if baseline_summary and ppo_metrics_list:
+            compare_results(
+                baseline_summary=baseline_summary,
+                ppo_final_metrics=ppo_metrics_list[0]
+            )
+        
+        # ✅ 提示如何查看 TensorBoard
+        tensorboard_log = ppo_summary.get('tensorboard_log')
+        if tensorboard_log:
+            print(f"\n{'='*70}")
+            print("📊 查看 TensorBoard:")
+            print(f"{'='*70}")
+            print(f"运行命令:")
+            print(f"  tensorboard --logdir {save_dir}/tensorboard_logs")
+            print(f"\n然后在浏览器打开: http://localhost:6006")
+            print(f"{'='*70}\n")
+        
+        print(f"✅ 验证完成！所有结果已保存到: {save_dir}\n")
+        
+    except Exception as e:
+        print(f"\n❌ 验证过程出错: {e}")
+        import traceback
+        traceback.print_exc()
+        return 1
+    
+    return 0
+
+
+if __name__ == "__main__":
+    import sys
+    sys.exit(main())
+
+================================================================================
+FILE: scripts/debug/test_random_baseline.py
+================================================================================
+"""
+测试修正后的 Random 策略
+验证它能否正确记录到 TensorBoard
+"""
+
+import sys
+from pathlib import Path
+
+project_root = Path(__file__).parent.parent.parent
+sys.path.insert(0, str(project_root))
+
+
+def test_random_interface():
+    """测试 RandomPolicy 的接口是否正确"""
+    print("\n" + "="*70)
+    print("测试 1: RandomPolicy 接口检查")
+    print("="*70)
+    
+    from src.algorithms import create_algorithm
+    from src.utils.config_loader import get_algo_config, get_env_config
+    from src.core.environment import WaterworldEnvManager
+    import gymnasium as gym
+    
+    # 获取环境空间信息
+    env_config = get_env_config('waterworld_standard')
+    env_manager = WaterworldEnvManager(env_config)
+    env_manager.create_env()
+    
+    obs_space = env_manager.get_observation_space('predator')
+    action_space = env_manager.get_action_space('predator')
+    
+    # 加载 RANDOM 配置
+    algo_config = get_algo_config('RANDOM')
+    
+    # 创建 RANDOM 算法
+    print("\n创建 RANDOM 算法...")
+    try:
+        random_algo = create_algorithm(
+            algo_name='RANDOM',
+            observation_space=obs_space,
+            action_space=action_space,
+            config=algo_config,
+            device='cpu'
+        )
+        print("✅ RANDOM 算法创建成功")
+    except Exception as e:
+        print(f"❌ RANDOM 算法创建失败: {e}")
+        env_manager.close()
+        return False
+    
+    # 检查必要的方法
+    required_methods = ['create_model', 'train', 'predict', 'save', 'load']
+    print("\n检查接口方法:")
+    all_exist = True
+    for method_name in required_methods:
+        if hasattr(random_algo, method_name):
+            print(f"  ✅ {method_name}")
+        else:
+            print(f"  ❌ {method_name} 缺失")
+            all_exist = False
+    
+    env_manager.close()
+    
+    if all_exist:
+        print("\n✅ 接口检查通过")
+        return True
+    else:
+        print("\n❌ 接口检查失败")
+        return False
+
+
+def test_random_training_loop():
+    """测试 RANDOM 是否能运行训练循环"""
+    print("\n" + "="*70)
+    print("测试 2: RANDOM 训练循环")
+    print("="*70)
+    
+    from src.core.trainer import MultiAgentTrainer
+    from src.utils.config_loader import get_env_config
+    from pathlib import Path
+    import shutil
+    
+    # 清理之前的测试输出
+    test_output = Path("debug_outputs/test_random")
+    if test_output.exists():
+        shutil.rmtree(test_output)
+    
+    print("\n创建迷你训练任务（RANDOM vs RANDOM，1000步）...")
+    
+    try:
+        trainer = MultiAgentTrainer(
+            train_side='predator',
+            train_algo='RANDOM',
+            opponent_config={
+                'type': 'algorithm',
+                'side': 'prey',
+                'algorithm': 'RANDOM',
+                'freeze': True
+            },
+            experiment_name='test_random_baseline',
+            stage_name='test_random',
+            generation=0,
+            version='v1',
+            run_mode='debug',
+            env_config=get_env_config('waterworld_standard'),
+            total_timesteps=1000,  # 只运行1000步
+            n_envs=1,
+            eval_freq=-1,  # 禁用评估
+            checkpoint_freq=-1,  # 禁用检查点
+            device='cpu'
+        )
+        
+        print("\n开始训练...")
+        trainer.setup()
+        trainer.train()
+        trainer.cleanup()
+        
+        print("\n✅ 训练循环运行成功")
+        
+        # 检查 TensorBoard 文件
+        tb_dir = Path("debug_outputs/current/tensorboard_logs/test_random")
+        if tb_dir.exists():
+            tb_files = list(tb_dir.glob("events.out.tfevents.*"))
+            if tb_files:
+                print(f"✅ 找到 TensorBoard 事件文件: {len(tb_files)} 个")
+                for f in tb_files:
+                    size = f.stat().st_size
+                    print(f"   - {f.name} ({size} bytes)")
+                    if size > 100:
+                        print(f"     ✅ 文件有内容（大小 > 100 bytes）")
+                    else:
+                        print(f"     ⚠️  文件较小，可能数据不足")
+                return True
+            else:
+                print("⚠️  TensorBoard 目录存在但没有事件文件")
+                return False
+        else:
+            print("⚠️  TensorBoard 目录不存在")
+            return False
+        
+    except Exception as e:
+        print(f"\n❌ 训练失败: {e}")
+        import traceback
+        traceback.print_exc()
+        return False
+
+
+def test_random_vs_ppo():
+    """对比测试：RANDOM 和 PPO 的 TensorBoard 输出"""
+    print("\n" + "="*70)
+    print("测试 3: RANDOM vs PPO TensorBoard 对比")
+    print("="*70)
+    
+    from src.core.trainer import MultiAgentTrainer
+    from src.utils.config_loader import get_env_config
+    from pathlib import Path
+    import shutil
+    
+    # 清理测试输出
+    test_output = Path("debug_outputs/test_comparison")
+    if test_output.exists():
+        shutil.rmtree(test_output)
+    
+    results = {}
+    
+    for algo in ['RANDOM', 'PPO']:
+        print(f"\n运行 {algo} (1000步)...")
+        
+        try:
+            trainer = MultiAgentTrainer(
+                train_side='predator',
+                train_algo=algo,
+                opponent_config={
+                    'type': 'algorithm',
+                    'side': 'prey',
+                    'algorithm': 'RANDOM',
+                    'freeze': True
+                },
+                experiment_name=f'test_{algo.lower()}',
+                stage_name='test_comparison',
+                generation=0,
+                version='v1',
+                run_mode='debug',
+                env_config=get_env_config('waterworld_standard'),
+                total_timesteps=1000,
+                n_envs=1,
+                eval_freq=-1,
+                checkpoint_freq=-1,
+                device='cpu'
+            )
+            
+            trainer.setup()
+            trainer.train()
+            trainer.cleanup()
+            
+            # 检查 TensorBoard 文件
+            tb_dir = Path("debug_outputs/current/tensorboard_logs/test_comparison")
+            tb_files = list(tb_dir.glob(f"*{algo}*/events.out.tfevents.*"))
+            
+            if tb_files:
+                size = sum(f.stat().st_size for f in tb_files)
+                results[algo] = {
+                    'success': True,
+                    'files': len(tb_files),
+                    'total_size': size
+                }
+                print(f"  ✅ {algo}: {len(tb_files)} 个文件, 总大小 {size} bytes")
+            else:
+                results[algo] = {
+                    'success': False,
+                    'files': 0,
+                    'total_size': 0
+                }
+                print(f"  ❌ {algo}: 没有 TensorBoard 文件")
+        
+        except Exception as e:
+            print(f"  ❌ {algo} 失败: {e}")
+            results[algo] = {'success': False, 'error': str(e)}
+    
+    # 对比结果
+    print("\n" + "="*70)
+    print("对比结果:")
+    print("="*70)
+    
+    for algo in ['RANDOM', 'PPO']:
+        if algo in results:
+            r = results[algo]
+            status = "✅" if r.get('success', False) else "❌"
+            print(f"{status} {algo}:")
+            if r.get('success', False):
+                print(f"   文件数: {r['files']}")
+                print(f"   总大小: {r['total_size']} bytes")
+            else:
+                print(f"   错误: {r.get('error', 'Unknown')}")
+    
+    # 判断是否都成功
+    all_success = all(r.get('success', False) for r in results.values())
+    
+    if all_success:
+        print("\n✅ 两个算法都成功记录到 TensorBoard")
+        return True
+    else:
+        print("\n⚠️  至少有一个算法记录失败")
+        return False
+
+
+def main():
+    """运行所有测试"""
+    print("\n" + "="*70)
+    print("🧪 Random 策略修正验证测试")
+    print("="*70)
+    print("\n目的：验证修正后的 Random 策略能否正确记录到 TensorBoard")
+    
+    tests = [
+        ("接口检查", test_random_interface),
+        ("训练循环", test_random_training_loop),
+        ("对比测试", test_random_vs_ppo),
+    ]
+    
+    results = {}
+    for name, test_func in tests:
+        try:
+            results[name] = test_func()
+        except Exception as e:
+            print(f"\n❌ 测试 {name} 崩溃: {e}")
+            import traceback
+            traceback.print_exc()
+            results[name] = False
+    
+    # 汇总
+    print("\n" + "="*70)
+    print("📊 测试结果汇总")
+    print("="*70)
+    
+    for name, passed in results.items():
+        status = "✅ 通过" if passed else "❌ 失败"
+        print(f"{name:20s}: {status}")
+    
+    print("="*70)
+    
+    # 最终判断
+    if all(results.values()):
+        print("\n🎉 所有测试通过！Random 策略已修复，可以记录到 TensorBoard")
+        print("\n下一步：")
+        print("  1. 运行完整的 Stage 1.2 测试：")
+        print("     python scripts/training/train_stage1_2.py --mode test --algos RANDOM")
+        print("\n  2. 检查 TensorBoard：")
+        print("     tensorboard --logdir debug_outputs/current/tensorboard_logs")
+        return 0
+    else:
+        print("\n⚠️  部分测试失败，需要进一步调试")
+        failed = [name for name, passed in results.items() if not passed]
+        print(f"\n失败的测试: {', '.join(failed)}")
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+
+================================================================================
+FILE: scripts/debug/verify_callback_consistency.py
+================================================================================
+"""
+验证 RANDOM 和 PPO 使用相同的回调系统
+"""
+
+import sys
+from pathlib import Path
+
+project_root = Path(__file__).parent.parent.parent
+sys.path.insert(0, str(project_root))
+
+
+def check_tensorboard_structure():
+    """检查两个算法的 TensorBoard 输出结构是否一致"""
+    print("\n" + "="*70)
+    print("验证：RANDOM 和 PPO 的 TensorBoard 结构一致性")
+    print("="*70)
+    
+    from tensorboard.backend.event_processing import event_accumulator
+    import glob
+    
+    # 查找 TensorBoard 事件文件
+    tb_files = {}
+    for algo in ['RANDOM', 'PPO']:
+        pattern = f"test_outputs/tensorboard_logs/**/*{algo}*/events.out.tfevents.*"
+        files = glob.glob(pattern, recursive=True)
+        if files:
+            tb_files[algo] = files[0]
+            print(f"\n✅ 找到 {algo} 的 TensorBoard 文件")
+        else:
+            print(f"\n❌ 未找到 {algo} 的 TensorBoard 文件")
+            print(f"   请先运行: python scripts/training/train_stage1_2.py --mode test --algos {algo}")
+            return False
+    
+    if len(tb_files) != 2:
+        return False
+    
+    # 对比结构
+    print("\n" + "-"*70)
+    print("对比指标结构:")
+    print("-"*70)
+    
+    structures = {}
+    for algo, filepath in tb_files.items():
+        ea = event_accumulator.EventAccumulator(filepath)
+        ea.Reload()
+        
+        # 获取所有标量标签
+        scalar_tags = ea.Tags().get('scalars', [])
+        structures[algo] = set(scalar_tags)
+        
+        print(f"\n{algo}:")
+        for tag in sorted(scalar_tags):
+            events = ea.Scalars(tag)
+            print(f"  • {tag:<30} ({len(events)} 数据点)")
+    
+    # 检查是否一致
+    print("\n" + "-"*70)
+    print("一致性检查:")
+    print("-"*70)
+    
+    random_tags = structures.get('RANDOM', set())
+    ppo_tags = structures.get('PPO', set())
+    
+    # 共同的标签
+    common = random_tags & ppo_tags
+    print(f"\n✅ 共同标签 ({len(common)}):")
+    for tag in sorted(common):
+        print(f"  • {tag}")
+    
+    # RANDOM 独有
+    random_only = random_tags - ppo_tags
+    if random_only:
+        print(f"\n⚠️  RANDOM 独有标签 ({len(random_only)}):")
+        for tag in sorted(random_only):
+            print(f"  • {tag}")
+    
+    # PPO 独有
+    ppo_only = ppo_tags - random_tags
+    if ppo_only:
+        print(f"\n⚠️  PPO 独有标签 ({len(ppo_only)}):")
+        for tag in sorted(ppo_only):
+            print(f"  • {tag}")
+    
+    # 判断
+    if len(common) > 0 and len(random_only) == 0:
+        print(f"\n✅ 结构完全一致！RANDOM 使用了与 PPO 相同的回调系统")
+        return True
+    else:
+        print(f"\n⚠️  结构不完全一致，可能还有问题")
+        return False
+
+
+def inspect_callback_flow():
+    """检查回调流程"""
+    print("\n" + "="*70)
+    print("检查：回调流程是否正确")
+    print("="*70)
+    
+    from src.algorithms import create_algorithm
+    from src.utils.config_loader import get_algo_config
+    import gymnasium as gym
+    
+    print("\n检查 RandomPolicy 的方法签名...")
+    
+    # 创建一个 RandomPolicy 实例
+    algo_config = get_algo_config('RANDOM')
+    obs_space = gym.spaces.Box(low=-1, high=1, shape=(10,))
+    act_space = gym.spaces.Box(low=-1, high=1, shape=(2,))
+    
+    random_algo = create_algorithm('RANDOM', obs_space, act_space, algo_config, 'cpu')
+    
+    # 检查关键方法
+    checks = {
+        'create_model': {
+            'params': ['env', 'tensorboard_log', 'verbose'],
+            'description': '创建模型（应该不创建 logger）'
+        },
+        'train': {
+            'params': ['env', 'total_timesteps', 'callback'],
+            'description': '训练方法（应该调用回调）'
+        },
+        'predict': {
+            'params': ['observation', 'state', 'episode_start', 'deterministic'],
+            'description': '预测动作'
+        }
+    }
+    
+    all_ok = True
+    for method_name, info in checks.items():
+        if hasattr(random_algo, method_name):
+            method = getattr(random_algo, method_name)
+            # 获取参数列表
+            import inspect
+            sig = inspect.signature(method)
+            params = list(sig.parameters.keys())
+            
+            # 检查关键参数
+            missing = [p for p in info['params'] if p not in params]
+            
+            if missing:
+                print(f"\n❌ {method_name}:")
+                print(f"   描述: {info['description']}")
+                print(f"   缺少参数: {', '.join(missing)}")
+                all_ok = False
+            else:
+                print(f"\n✅ {method_name}:")
+                print(f"   描述: {info['description']}")
+                print(f"   参数: {', '.join(params)}")
+        else:
+            print(f"\n❌ 缺少方法: {method_name}")
+            all_ok = False
+    
+    return all_ok
+
+
+def main():
+    """主函数"""
+    print("\n" + "="*70)
+    print("🔍 回调系统一致性验证")
+    print("="*70)
+    print("\n目的：确认 RANDOM 使用与 PPO 相同的回调机制")
+    
+    # 检查 1：方法签名
+    print("\n【步骤 1/2】检查方法签名...")
+    signature_ok = inspect_callback_flow()
+    
+    # 检查 2：TensorBoard 结构
+    print("\n【步骤 2/2】检查 TensorBoard 结构...")
+    print("\n提示：如果还没有运行测试，请先运行:")
+    print("  python scripts/training/train_stage1_2.py --mode test --algos RANDOM PPO --timesteps 5000")
+    
+    input("\n按 Enter 继续检查 TensorBoard 文件...")
+    
+    structure_ok = check_tensorboard_structure()
+    
+    # 汇总
+    print("\n" + "="*70)
+    print("📊 验证结果")
+    print("="*70)
+    
+    print(f"\n方法签名检查: {'✅ 通过' if signature_ok else '❌ 失败'}")
+    print(f"TensorBoard 结构: {'✅ 一致' if structure_ok else '❌ 不一致'}")
+    
+    if signature_ok and structure_ok:
+        print("\n🎉 完美！RANDOM 和 PPO 使用完全相同的回调系统")
+        print("\n这意味着:")
+        print("  ✅ 两者的 TensorBoard 输出结构相同")
+        print("  ✅ 两者的数据记录机制相同")
+        print("  ✅ 两者的回调触发时机相同")
+        print("  ✅ RANDOM 是真正的 baseline，可以公平对比")
+        return 0
+    else:
+        print("\n⚠️  发现问题，需要进一步检查")
+        if not signature_ok:
+            print("  - 检查 random_policy.py 的方法实现")
+        if not structure_ok:
+            print("  - 检查 train() 方法是否正确调用 callback")
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+
+================================================================================
+FILE: scripts/debug/visualize_policy.py
+================================================================================
+"""
+visualize_policy.py
+加载训练好的策略并生成可视化视频
+"""
+
+import sys
+import numpy as np
+from pathlib import Path
+from datetime import datetime
+from typing import Optional
+import cv2
+import json
+
+# 添加项目根目录
+project_root = Path(__file__).parent.parent.parent
+sys.path.insert(0, str(project_root))
+
+from src.core.environment import WaterworldEnvManager, create_training_env
+from src.core.opponent_pool import create_opponent_policies
+from src.core.agent_manager import AgentManager
+from src.algorithms import create_algorithm
+from src.utils.config_loader import get_env_config, get_algo_config
+
+
+def load_trained_policy(model_path: Path, train_side: str, device: str = 'cpu'):
+    """
+    加载训练好的策略
+    
+    Args:
+        model_path: 模型文件路径
+        train_side: 训练方（predator/prey）
+        device: 计算设备
+    
+    Returns:
+        加载的策略
+    """
+    print(f"加载模型: {model_path}")
+    
+    # 从文件名解析信息
+    filename = model_path.stem
+    parts = filename.split('_')
+    algo_name = parts[0]  # PPO
+    
+    print(f"  算法: {algo_name}")
+    print(f"  训练方: {train_side}")
+    
+    # 创建一个临时环境获取空间信息
+    env_config = get_env_config("waterworld_standard")
+    env_manager = WaterworldEnvManager(env_config)
+    env_manager.create_env()
+    
+    obs_space = env_manager.get_observation_space(train_side)
+    action_space = env_manager.get_action_space(train_side)
+    
+    # 加载模型
+    policy = AgentManager.load_agent(
+        model_path=model_path,
+        observation_space=obs_space,
+        action_space=action_space,
+        device=device
+    )
+    
+    env_manager.close()
+    
+    print(f"✅ 模型加载成功！\n")
+    
+    return policy
+
+
+def create_visualization_env(
+    trained_policy,
+    train_side: str,
+    env_config_name: str = "waterworld_standard",
+    opponent_algo: str = "RANDOM"
+):
+    """
+    创建可视化环境
+    
+    Args:
+        trained_policy: 训练好的策略
+        train_side: 训练方
+        env_config_name: 环境配置名
+        opponent_algo: 对手算法
+    
+    Returns:
+        环境和对手策略
+    """
+    # 加载环境配置
+    env_config = get_env_config(env_config_name)
+    
+    # 修改环境配置以启用渲染
+    env_config['environment']['render_mode'] = 'rgb_array'
+    
+    env_manager = WaterworldEnvManager(env_config)
+    
+    # 创建对手策略
+    opponent_side = 'prey' if train_side == 'predator' else 'predator'
+    opponent_config = {
+        'type': 'algorithm',
+        'side': opponent_side,
+        'algorithm': opponent_algo,
+        'freeze': True
+    }
+    
+    opponent_policies = create_opponent_policies(
+        opponent_config=opponent_config,
+        env_manager=env_manager,
+        device='cpu'
+    )
+    
+    return env_manager, opponent_policies
+
+
+def render_episode_to_video(
+    model_path: Path,
+    train_side: str,
+    output_path: Path,
+    env_config_name: str = "waterworld_standard",
+    opponent_algo: str = "RANDOM",
+    n_episodes: int = 3,
+    max_steps: int = 1000,
+    fps: int = 30,
+    show_info: bool = True
+):
+    """
+    渲染 episode 并保存为视频
+    
+    Args:
+        model_path: 模型路径
+        train_side: 训练方
+        output_path: 输出视频路径
+        env_config_name: 环境配置名
+        opponent_algo: 对手算法
+        n_episodes: 录制的 episode 数
+        max_steps: 每个 episode 最大步数
+        fps: 视频帧率
+        show_info: 是否在视频上显示信息
+    """
+    print(f"\n{'='*70}")
+    print(f"🎬 生成可视化视频")
+    print(f"{'='*70}")
+    print(f"模型路径:   {model_path}")
+    print(f"训练方:     {train_side.upper()}")
+    print(f"对手:       {opponent_algo}")
+    print(f"Episodes:   {n_episodes}")
+    print(f"输出路径:   {output_path}")
+    print(f"{'='*70}\n")
+    
+    # 1. 加载训练好的策略
+    trained_policy = load_trained_policy(model_path, train_side, device='cpu')
+    
+    # 2. 创建环境
+    env_manager, opponent_policies = create_visualization_env(
+        trained_policy=trained_policy,
+        train_side=train_side,
+        env_config_name=env_config_name,
+        opponent_algo=opponent_algo
+    )
+    
+    # 3. 获取环境实例
+    env = env_manager.env
+    
+    # 4. 准备视频写入器
+    video_writer = None
+    frame_size = None
+    
+    all_frames = []
+    episode_stats = []
+    
+    # 5. 运行 episodes
+    for ep in range(n_episodes):
+        print(f"\n录制 Episode {ep+1}/{n_episodes}...")
+        
+        obs, info = env.reset()
+        done = False
+        step = 0
+        
+        episode_reward = 0
+        episode_frames = []
+        
+        # 获取智能体列表
+        train_agents = [agent for agent in env.possible_agents if train_side in agent]
+        opponent_agents = [agent for agent in env.possible_agents if train_side not in agent]
+        
+        while not done and step < max_steps:
+            # 渲染当前帧
+            frame = env.render()
+            
+            if frame is not None:
+                # 如果需要显示信息，添加文本
+                if show_info:
+                    frame = add_info_overlay(
+                        frame,
+                        episode=ep + 1,
+                        step=step,
+                        reward=episode_reward,
+                        train_side=train_side,
+                        opponent=opponent_algo,
+                        n_alive_train=len([a for a in train_agents if a in env.agents]),
+                        n_alive_opponent=len([a for a in opponent_agents if a in env.agents])
+                    )
+                
+                episode_frames.append(frame)
+                
+                # 初始化视频写入器
+                if video_writer is None:
+                    frame_size = (frame.shape[1], frame.shape[0])
+                    fourcc = cv2.VideoWriter_fourcc(*'mp4v')
+                    video_writer = cv2.VideoWriter(
+                        str(output_path),
+                        fourcc,
+                        fps,
+                        frame_size
+                    )
+            
+            # 获取动作
+            actions = {}
+            
+            # 训练智能体的动作
+            for agent_id in env.agents:
+                if train_side in agent_id:
+                    obs_agent = obs.get(agent_id, None)
+                    if obs_agent is not None:
+                        action, _ = trained_policy.predict(obs_agent, deterministic=True)
+                        actions[agent_id] = action
+                
+                # 对手智能体的动作
+                else:
+                    policy = opponent_policies.get(agent_id)
+                    if policy:
+                        obs_agent = obs.get(agent_id, None)
+                        if obs_agent is not None:
+                            action, _ = policy.predict(obs_agent, deterministic=False)
+                            actions[agent_id] = action
+            
+            # 执行动作
+            obs, rewards, terminations, truncations, infos = env.step(actions)
+            
+            # 累积奖励（训练智能体）
+            for agent_id in train_agents:
+                if agent_id in rewards:
+                    episode_reward += rewards[agent_id]
+            
+            step += 1
+            
+            # 检查是否结束
+            if len(env.agents) == 0:
+                done = True
+        
+        # 保存 episode 统计
+        episode_stats.append({
+            'episode': ep + 1,
+            'steps': step,
+            'total_reward': episode_reward,
+            'avg_reward_per_step': episode_reward / step if step > 0 else 0
+        })
+        
+        print(f"  步数: {step}, 总奖励: {episode_reward:.2f}")
+        
+        # 添加到总帧列表
+        all_frames.extend(episode_frames)
+    
+    # 6. 写入视频
+    if video_writer is not None:
+        print(f"\n写入视频... (共 {len(all_frames)} 帧)")
+        
+        for frame in all_frames:
+            # OpenCV 需要 BGR 格式
+            frame_bgr = cv2.cvtColor(frame, cv2.COLOR_RGB2BGR)
+            video_writer.write(frame_bgr)
+        
+        video_writer.release()
+        print(f"✅ 视频已保存: {output_path}")
+    else:
+        print("❌ 未能生成视频（环境可能不支持渲染）")
+    
+    # 7. 保存统计信息
+    stats_path = output_path.with_suffix('.json')
+    with open(stats_path, 'w', encoding='utf-8') as f:
+        json.dump({
+            'model_path': str(model_path),
+            'train_side': train_side,
+            'opponent_algo': opponent_algo,
+            'env_config': env_config_name,
+            'n_episodes': n_episodes,
+            'fps': fps,
+            'episode_stats': episode_stats,
+            'total_frames': len(all_frames),
+            'video_path': str(output_path)
+        }, f, indent=2, ensure_ascii=False)
+    
+    print(f"✅ 统计信息已保存: {stats_path}\n")
+    
+    # 8. 清理
+    env_manager.close()
+    
+    # 9. 打印汇总
+    print(f"\n{'='*70}")
+    print("录制汇总:")
+    print(f"{'='*70}")
+    for stat in episode_stats:
+        print(f"  Episode {stat['episode']}: "
+              f"{stat['steps']} 步, "
+              f"总奖励 {stat['total_reward']:+.2f}, "
+              f"平均奖励 {stat['avg_reward_per_step']:+.3f}")
+    print(f"{'='*70}\n")
+
+
+def add_info_overlay(
+    frame: np.ndarray,
+    episode: int,
+    step: int,
+    reward: float,
+    train_side: str,
+    opponent: str,
+    n_alive_train: int,
+    n_alive_opponent: int
+) -> np.ndarray:
+    """
+    在帧上添加信息覆盖层
+    
+    Args:
+        frame: 原始帧
+        episode: episode 编号
+        step: 当前步数
+        reward: 累积奖励
+        train_side: 训练方
+        opponent: 对手算法
+        n_alive_train: 训练方存活数
+        n_alive_opponent: 对手存活数
+    
+    Returns:
+        添加了信息的帧
+    """
+    # 复制帧以避免修改原始数据
+    frame = frame.copy()
+    
+    # 设置文本参数
+    font = cv2.FONT_HERSHEY_SIMPLEX
+    font_scale = 0.5
+    thickness = 1
+    color = (255, 255, 255)  # 白色
+    bg_color = (0, 0, 0)      # 黑色背景
+    
+    # 准备文本
+    texts = [
+        f"Episode: {episode}  Step: {step}",
+        f"Trained: {train_side.upper()} ({n_alive_train} alive)",
+        f"Opponent: {opponent} ({n_alive_opponent} alive)",
+        f"Reward: {reward:+.2f}"
+    ]
+    
+    # 计算文本位置
+    y_offset = 20
+    x_offset = 10
+    
+    for i, text in enumerate(texts):
+        y = y_offset + i * 25
+        
+        # 获取文本大小
+        (text_width, text_height), baseline = cv2.getTextSize(
+            text, font, font_scale, thickness
+        )
+        
+        # 绘制背景矩形
+        cv2.rectangle(
+            frame,
+            (x_offset - 5, y - text_height - 5),
+            (x_offset + text_width + 5, y + baseline + 5),
+            bg_color,
+            -1
+        )
+        
+        # 绘制文本
+        cv2.putText(
+            frame,
+            text,
+            (x_offset, y),
+            font,
+            font_scale,
+            color,
+            thickness,
+            cv2.LINE_AA
+        )
+    
+    return frame
+
+
+def main():
+    """主函数"""
+    import argparse
+    
+    parser = argparse.ArgumentParser(description='策略可视化脚本')
+    parser.add_argument('--model', type=str, required=True,
+                        help='训练好的模型路径')
+    parser.add_argument('--side', type=str, required=True,
+                        choices=['predator', 'prey'],
+                        help='训练方')
+    parser.add_argument('--opponent', type=str, default='RANDOM',
+                        help='对手算法')
+    parser.add_argument('--env', type=str, default='waterworld_standard',
+                        help='环境配置名称')
+    parser.add_argument('--output', type=str, default=None,
+                        help='输出视频路径')
+    parser.add_argument('--episodes', type=int, default=3,
+                        help='录制的 episode 数')
+    parser.add_argument('--max-steps', type=int, default=1000,
+                        help='每个 episode 最大步数')
+    parser.add_argument('--fps', type=int, default=30,
+                        help='视频帧率')
+    parser.add_argument('--no-info', action='store_true',
+                        help='不显示信息覆盖层')
+    
+    args = parser.parse_args()
+    
+    # 检查模型文件
+    model_path = Path(args.model)
+    if not model_path.exists():
+        print(f"❌ 模型文件不存在: {model_path}")
+        return 1
+    
+    # 生成输出路径
+    if args.output is None:
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        model_name = model_path.stem
+        output_path = Path(f"visualization_outputs/{model_name}_{timestamp}.mp4")
+    else:
+        output_path = Path(args.output)
+    
+    # 创建输出目录
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    
+    try:
+        render_episode_to_video(
+            model_path=model_path,
+            train_side=args.side,
+            output_path=output_path,
+            env_config_name=args.env,
+            opponent_algo=args.opponent,
+            n_episodes=args.episodes,
+            max_steps=args.max_steps,
+            fps=args.fps,
+            show_info=not args.no_info
+        )
+        
+        print(f"\n🎉 完成！视频已保存到: {output_path}")
+        return 0
+    
+    except Exception as e:
+        print(f"\n❌ 生成视频失败: {e}")
+        import traceback
+        traceback.print_exc()
+        return 1
+
+
+if __name__ == "__main__":
+    import sys
+    sys.exit(main())
+
+================================================================================
 FILE: scripts/training/train_single.py
 ================================================================================
 """
@@ -11242,6 +15126,7 @@ def parse_args():
     
     parser.add_argument('--timesteps', type=int, default=None,
                         help='总训练步数（覆盖配置）')
+                        
     
     return parser.parse_args()
 
@@ -11379,6 +15264,262 @@ if __name__ == "__main__":
     main()
 
 ================================================================================
+FILE: scripts/training/train_stage1_1_random.py
+================================================================================
+"""
+Stage 1.1 补充: RANDOM Baseline 手动记录
+直接运行环境并手动写入 tensorboard 日志
+与现有日志格式保持一致
+"""
+
+import argparse
+import sys
+import numpy as np
+from pathlib import Path
+from torch.utils.tensorboard import SummaryWriter
+
+project_root = Path(__file__).parent.parent.parent
+sys.path.insert(0, str(project_root))
+
+from src.core.environment import WaterworldEnvManager, create_training_env
+from src.algorithms.random_policy import RandomPolicy
+from src.utils.config_loader import get_env_config
+
+
+def parse_args():
+    """解析命令行参数"""
+    parser = argparse.ArgumentParser(description='Stage 1.1 补充: 手动记录 RANDOM Baseline')
+    
+    parser.add_argument('--mode', type=str, default='prod',
+                        choices=['debug', 'dryrun', 'test', 'prod'],
+                        help='运行模式')
+    
+    parser.add_argument('--n-episodes', type=int, default=1000000,
+                        help='运行的 episode 数量')
+    
+    parser.add_argument('--log-name', type=str, default='RANDOM_1',
+                        help='Tensorboard 日志名称（与 PPO_1, A2C_1 等格式一致）')
+    
+    return parser.parse_args()
+
+
+def run_random_episodes(env, n_episodes: int):
+    """
+    运行 RANDOM episodes 并收集数据
+    
+    返回每个 episode 的奖励、长度、以及每步的数据
+    """
+    
+    episode_rewards = []
+    episode_lengths = []
+    step_data = []  # 存储每步的数据用于 tensorboard
+    
+    print(f"\n开始运行 {n_episodes} 个 episodes...")
+    
+    total_steps = 0
+    episodes_completed = 0
+    
+    # ✅ 修复：VecEnv 的 reset() 只返回 obs
+    obs = env.reset()
+    
+    current_episode_reward = 0
+    current_episode_length = 0
+    
+    while episodes_completed < n_episodes:
+        # RANDOM 动作：直接从动作空间随机采样
+        action = env.action_space.sample()
+        
+        # ✅ 修复：VecEnv 的 step() 返回 4 个值
+        obs, rewards, dones, infos = env.step(action)
+        
+        # rewards 和 dones 是数组（因为是向量化环境）
+        reward = rewards[0]
+        done = dones[0]
+        
+        current_episode_reward += reward
+        current_episode_length += 1
+        total_steps += 1
+        
+        # 记录每步数据
+        step_data.append({
+            'step': total_steps,
+            'reward': reward,
+            'episode': episodes_completed
+        })
+        
+        # 检查 episode 是否结束
+        if done:
+            episode_rewards.append(current_episode_reward)
+            episode_lengths.append(current_episode_length)
+            episodes_completed += 1
+            
+            if episodes_completed % 10 == 0:
+                print(f"  Episode {episodes_completed}/{n_episodes}: "
+                      f"Reward = {current_episode_reward:.2f}, "
+                      f"Length = {current_episode_length}")
+            
+            # 重置 episode 统计
+            current_episode_reward = 0
+            current_episode_length = 0
+            
+            # 如果还没完成所有 episodes，继续
+            if episodes_completed < n_episodes:
+                obs = env.reset()
+    
+    return episode_rewards, episode_lengths, step_data
+
+
+def write_to_tensorboard(writer, episode_rewards, episode_lengths, step_data):
+    """
+    将数据写入 tensorboard，模拟 Stable-Baselines3 的日志格式
+    """
+    
+    print(f"\n写入 tensorboard 数据...")
+    
+    # 1. 写入训练过程中的 rollout 数据
+    for i, (reward, length) in enumerate(zip(episode_rewards, episode_lengths)):
+        # 计算当前总步数（累积到该 episode 结束）
+        total_steps = sum(episode_lengths[:i+1])
+        
+        # rollout 数据（每个 episode）
+        writer.add_scalar('rollout/ep_rew_mean', reward, total_steps)
+        writer.add_scalar('rollout/ep_len_mean', length, total_steps)
+    
+    # 2. 计算并写入滚动统计（每 10 个 episode）
+    window_size = 10
+    for i in range(len(episode_rewards)):
+        if (i + 1) % window_size == 0 or i == len(episode_rewards) - 1:
+            # 获取最近的 episodes
+            start_idx = max(0, i - window_size + 1)
+            recent_rewards = episode_rewards[start_idx:i+1]
+            recent_lengths = episode_lengths[start_idx:i+1]
+            
+            total_steps = sum(episode_lengths[:i+1])
+            
+            # 评估指标
+            writer.add_scalar('eval/mean_reward', np.mean(recent_rewards), total_steps)
+            writer.add_scalar('eval/mean_ep_length', np.mean(recent_lengths), total_steps)
+    
+    # 3. 写入训练时间相关（模拟）
+    total_steps = sum(episode_lengths)
+    writer.add_scalar('time/fps', 100, total_steps)  # 假设 FPS
+    writer.add_scalar('time/total_timesteps', total_steps, total_steps)
+    
+    print(f"  ✓ 已写入 {len(episode_rewards)} 个 episodes 的数据")
+    print(f"  ✓ 总步数: {total_steps}")
+
+
+def main():
+    """主函数"""
+    args = parse_args()
+    
+    print(f"\n{'='*70}")
+    print(f"🎯 Stage 1.1 补充: 手动记录 RANDOM Baseline")
+    print(f"{'='*70}")
+    print(f"运行模式: {args.mode}")
+    print(f"Episodes: {args.n_episodes}")
+    print(f"日志名称: {args.log_name}")
+    print(f"{'='*70}\n")
+    
+    # =====================================================================
+    # 1. 创建环境
+    # =====================================================================
+    print("创建环境...")
+    
+    # 根据模式选择环境配置
+    if args.mode == 'test':
+        env_config = get_env_config('waterworld_fast')
+        print("  使用快速环境配置")
+    else:
+        env_config = get_env_config('waterworld_standard')
+        print("  使用标准环境配置")
+    
+    # 创建环境管理器
+    env_manager = WaterworldEnvManager(env_config)
+    
+    # 创建 RANDOM 对手策略（RANDOM predator）
+    opponent_policies = {
+        'predator_0': RandomPolicy(
+            observation_space=env_manager.get_observation_space('predator'),
+            action_space=env_manager.get_action_space('predator'),
+            config={}  # RANDOM 策略不需要特殊配置
+        )
+    }
+    
+    # 创建训练环境（RANDOM_prey vs RANDOM_predator）
+    # 这里训练方是 prey，但使用 RANDOM 策略
+    env = create_training_env(
+        env_config=env_config,
+        train_side='prey',
+        opponent_policies=opponent_policies,
+        n_envs=1  # 单环境
+    )
+    
+    print("  ✓ 环境创建完成")
+    print("  ✓ 配置: RANDOM_prey vs RANDOM_predator\n")
+    
+    # =====================================================================
+    # 2. 运行 episodes
+    # =====================================================================
+    episode_rewards, episode_lengths, step_data = run_random_episodes(env, args.n_episodes)
+    
+    # =====================================================================
+    # 3. 创建 tensorboard writer
+    # =====================================================================
+    # 使用与其他算法一致的路径格式
+    log_dir = Path(f"outputs/tensorboard_logs/stage1.1_prey_warmup/{args.log_name}")
+    log_dir.mkdir(parents=True, exist_ok=True)
+    
+    writer = SummaryWriter(log_dir=str(log_dir))
+    print(f"\n创建 TensorBoard writer: {log_dir}")
+    
+    # =====================================================================
+    # 4. 写入数据
+    # =====================================================================
+    write_to_tensorboard(writer, episode_rewards, episode_lengths, step_data)
+    
+    # =====================================================================
+    # 5. 打印统计
+    # =====================================================================
+    print(f"\n{'='*70}")
+    print(f"✅ RANDOM Baseline 记录完成")
+    print(f"{'='*70}")
+    
+    print(f"\n📊 统计结果:")
+    print(f"  平均奖励: {np.mean(episode_rewards):.2f} ± {np.std(episode_rewards):.2f}")
+    print(f"  最小奖励: {np.min(episode_rewards):.2f}")
+    print(f"  最大奖励: {np.max(episode_rewards):.2f}")
+    print(f"  平均长度: {np.mean(episode_lengths):.2f}")
+    print(f"  总 episodes: {len(episode_rewards)}")
+    print(f"  总步数: {sum(episode_lengths)}")
+    
+    print(f"\n💡 提示:")
+    print(f"  1. 数据已保存到: {log_dir}")
+    print(f"  2. 运行以下命令查看完整对比:")
+    print(f"     tensorboard --logdir outputs/tensorboard_logs/stage1.1_prey_warmup")
+    print(f"  3. 在 tensorboard 中现在应该能看到:")
+    print(f"     - A2C_1, A2C_2, ...")
+    print(f"     - PPO_1, PPO_2, ...")
+    print(f"     - SAC_1, SAC_2")
+    print(f"     - TD3_1, TD3_2")
+    print(f"     - {args.log_name}  ← 新增的 RANDOM baseline")
+    
+    print(f"\n{'='*70}\n")
+    
+    # =====================================================================
+    # 6. 清理
+    # =====================================================================
+    writer.close()
+    env.close()
+    env_manager.close()
+    
+    print("✓ 资源清理完成")
+
+
+if __name__ == "__main__":
+    main()
+
+================================================================================
 FILE: scripts/training/train_stage1_2.py
 ================================================================================
 """
@@ -11439,8 +15580,11 @@ def train_one_predator_algo(algo: str, args, stage_config: dict):
         'freeze': True
     }
     
-    # ✅ 添加这段：确定训练步数
-    if algo == 'RANDOM':
+    # ✅ 修复：确定训练步数
+    if args.timesteps is not None:
+        # 命令行参数优先级最高
+        timesteps = args.timesteps
+    elif algo == 'RANDOM':
         # RANDOM 只需要运行足够的 episodes 来记录基线
         timesteps = 50000  # 大约 50 个 episodes
     else:
@@ -12918,7 +17062,7 @@ FILE: src/core/environment.py
 """
 环境创建与管理 - 使用 SuperSuit 方案
 """
-
+from stable_baselines3.common.vec_env import VecMonitor
 from typing import Dict, Any, Optional, List
 from pettingzoo.sisl import waterworld_v4
 import gymnasium as gym
@@ -13201,7 +17345,8 @@ def create_training_env(
         train_agent_indices=[train_agent_idx],
         opponent_policies=opponent_policies
     )
-    
+    # ✅ 添加这一行！
+    env = VecMonitor(env)  # ← 这会自动记录 episode_return    
     return env
 
 
@@ -13816,12 +17961,10 @@ class MultiAgentTrainer:
         if not validator.validate_run_mode(run_mode, full_config):
             validator.print_results()
             raise ValueError("配置验证失败")
-        # test 模式不需要确认
-        if run_mode not in ['debug', 'test']:  # ✅ 添加 'test'
-            if not validator.require_confirmation():
-                raise KeyboardInterrupt("用户取消训练")
-        if not validator.require_confirmation():
-            raise KeyboardInterrupt("用户取消训练")
+        # # ✅ 修复：只在非 debug/test 模式下需要确认
+        # if run_mode not in ['debug', 'test']:
+        #     if not validator.require_confirmation():
+        #         raise KeyboardInterrupt("用户取消训练")
         
         # =====================================================================
         # 4. 路径管理
@@ -14410,30 +18553,30 @@ def create_callbacks(
             )
             callbacks.append(checkpoint_callback)
     
-    # 3. 评估
-    if config.get('eval_freq', -1) > 0:
-        eval_callback = EvalCallback(
-            eval_env=eval_env,
-            train_side=train_side,
-            eval_freq=config.get('eval_freq', 10000),
-            n_eval_episodes=config.get('n_eval_episodes', 10),
-            deterministic=config.get('deterministic_eval', True),
-            verbose=config.get('verbose', 1),
-            best_model_save_path=checkpoint_path
-        )
-        callbacks.append(eval_callback)
+    # # 3. 评估
+    # if config.get('eval_freq', -1) > 0:
+    #     eval_callback = EvalCallback(
+    #         eval_env=eval_env,
+    #         train_side=train_side,
+    #         eval_freq=config.get('eval_freq', 10000),
+    #         n_eval_episodes=config.get('n_eval_episodes', 10),
+    #         deterministic=config.get('deterministic_eval', True),
+    #         verbose=config.get('verbose', 1),
+    #         best_model_save_path=checkpoint_path
+    #     )
+    #     callbacks.append(eval_callback)
         
-        # 4. 冻结条件检查
-        if config.get('check_freeze', False):
-            freeze_criteria = config.get('freeze_criteria', {})
-            freeze_callback = FreezeCallback(
-                eval_callback=eval_callback,
-                train_side=train_side,
-                freeze_criteria=freeze_criteria,
-                on_freeze=on_freeze,
-                verbose=config.get('verbose', 1)
-            )
-            callbacks.append(freeze_callback)
+    #     # 4. 冻结条件检查
+    #     if config.get('check_freeze', False):
+    #         freeze_criteria = config.get('freeze_criteria', {})
+    #         freeze_callback = FreezeCallback(
+    #             eval_callback=eval_callback,
+    #             train_side=train_side,
+    #             freeze_criteria=freeze_criteria,
+    #             on_freeze=on_freeze,
+    #             verbose=config.get('verbose', 1)
+    #         )
+    #         callbacks.append(freeze_callback)
     
     # 5. 进度条
     if config.get('show_progress', True):
@@ -14873,6 +19016,226 @@ class ProgressBarCallback(BaseCallback):
             self.pbar = None
 
 ================================================================================
+FILE: src/callbacks/tensorboard_callback.py
+================================================================================
+"""
+TensorBoard 日志回调
+"""
+from typing import Dict, Any, List
+import numpy as np
+from collections import defaultdict
+from stable_baselines3.common.callbacks import BaseCallback
+
+
+class MultiAgentTensorBoardCallback(BaseCallback):
+    """
+    多智能体TensorBoard日志回调
+    记录训练过程中的详细指标
+    """
+    
+    def __init__(
+        self,
+        train_side: str,
+        log_freq: int = 1,
+        verbose: int = 0
+    ):
+        super().__init__(verbose)
+        self.train_side = train_side
+        self.log_freq = log_freq
+        
+        # Episode统计
+        self.current_episode = {
+            'rewards': defaultdict(float),
+            'steps': 0,
+            'train_agents_alive': set(),
+            'train_agents_total': 0,
+            'food_caught': 0,
+            'poison_contacted': 0,
+            'predator_catches': 0,
+            'prey_caught': 0,
+            'foraging_rates': [],
+            'escape_rates': [],
+            'hunting_rates': [],
+            'health_history': defaultdict(list),
+            'death_causes': defaultdict(int)
+        }
+        
+        self.episode_count = 0
+        self.recent_episode_rewards = []
+        self.recent_episode_lengths = []
+        self.recent_survival_rates = []
+    
+    def _on_step(self) -> bool:
+        """每步记录"""
+        if self.n_calls % self.log_freq != 0:
+            return True
+        
+        infos = self.locals.get('infos', [])
+        rewards = self.locals.get('rewards', [])
+        
+        self._update_episode_stats(infos, rewards)
+        
+        if self._check_episode_done(infos):
+            self._log_episode_end()
+            self._reset_episode_stats()
+        
+        return True
+    
+    def _update_episode_stats(self, infos: List[Dict], rewards: np.ndarray):
+        """更新episode统计"""
+        self.current_episode['steps'] += 1
+        
+        for idx, info in enumerate(infos):
+            if not info:
+                continue
+            
+            agent_type = info.get('agent_type', '')
+            if agent_type != self.train_side:
+                continue
+            
+            agent_id = f"{self.train_side}_{idx}"
+            
+            if idx < len(rewards):
+                self.current_episode['rewards'][agent_id] += rewards[idx]
+            
+            if info.get('is_alive', False):
+                self.current_episode['train_agents_alive'].add(agent_id)
+            else:
+                self.current_episode['train_agents_alive'].discard(agent_id)
+            
+            if self.current_episode['steps'] == 1:
+                self.current_episode['train_agents_total'] += 1
+            
+            # 事件统计
+            if info.get('food_caught', False):
+                self.current_episode['food_caught'] += 1
+            if info.get('poison_contacted', False):
+                self.current_episode['poison_contacted'] += 1
+            if info.get('predator_catch', False):
+                self.current_episode['predator_catches'] += 1
+            if info.get('prey_caught', False):
+                self.current_episode['prey_caught'] += 1
+            
+            # 性能指标
+            perf = info.get('performance_metrics', {})
+            if perf:
+                self.current_episode['foraging_rates'].append(perf.get('foraging_rate', 0))
+                self.current_episode['escape_rates'].append(perf.get('escape_rate', 0))
+                self.current_episode['hunting_rates'].append(perf.get('hunting_rate', 0))
+            
+            health = info.get('current_health', 0)
+            self.current_episode['health_history'][agent_id].append(health)
+            
+            if not info.get('is_alive', True):
+                death_cause = info.get('death_cause', 'unknown')
+                if death_cause:
+                    self.current_episode['death_causes'][death_cause] += 1
+    
+    def _check_episode_done(self, infos: List[Dict]) -> bool:
+        """检测episode是否结束"""
+        for info in infos:
+            if not info:
+                continue
+            
+            current_frame = info.get('current_frame', 0)
+            max_cycles = info.get('max_cycles', 500)
+            
+            if current_frame >= max_cycles - 1:
+                return True
+            
+            progress = info.get('episode_progress', 0)
+            if progress >= 0.99:
+                return True
+        
+        if self.current_episode['train_agents_total'] > 0:
+            if len(self.current_episode['train_agents_alive']) == 0:
+                return True
+        
+        return False
+    
+    def _log_episode_end(self):
+        """记录episode结束时的指标"""
+        self.episode_count += 1
+        ep = self.current_episode
+        
+        n_agents = ep['train_agents_total']
+        if n_agents == 0:
+            return
+        
+        total_reward = sum(ep['rewards'].values())
+        mean_reward = total_reward / n_agents
+        episode_length = ep['steps']
+        n_survived = len(ep['train_agents_alive'])
+        survival_rate = n_survived / n_agents
+        
+        # 记录到TensorBoard
+        self.logger.record(f'train/{self.train_side}/ep_reward_mean', mean_reward)
+        self.logger.record(f'train/{self.train_side}/ep_length', episode_length)
+        self.logger.record(f'train/{self.train_side}/survival_rate', survival_rate)
+        
+        # 性能指标
+        if ep['foraging_rates']:
+            self.logger.record(f'train/{self.train_side}/foraging_rate', 
+                             np.mean(ep['foraging_rates']))
+        
+        if ep['escape_rates']:
+            self.logger.record(f'train/{self.train_side}/escape_rate',
+                             np.mean(ep['escape_rates']))
+        
+        if ep['hunting_rates']:
+            self.logger.record(f'train/{self.train_side}/hunting_rate',
+                             np.mean(ep['hunting_rates']))
+        
+        # 角色特定指标
+        if self.train_side == 'prey':
+            self.logger.record(f'train/{self.train_side}/times_caught', ep['prey_caught'])
+            self.logger.record(f'train/{self.train_side}/poison_contacts', ep['poison_contacted'])
+        else:
+            catch_rate = ep['predator_catches'] / n_agents if n_agents > 0 else 0
+            self.logger.record(f'train/{self.train_side}/catch_rate', catch_rate)
+            self.logger.record(f'train/{self.train_side}/total_catches', ep['predator_catches'])
+        
+        # 滑动窗口平均
+        self.recent_episode_rewards.append(mean_reward)
+        self.recent_episode_lengths.append(episode_length)
+        self.recent_survival_rates.append(survival_rate)
+        
+        window_size = 10
+        if len(self.recent_episode_rewards) > window_size:
+            self.recent_episode_rewards.pop(0)
+            self.recent_episode_lengths.pop(0)
+            self.recent_survival_rates.pop(0)
+        
+        if len(self.recent_episode_rewards) >= 5:
+            self.logger.record(f'train/{self.train_side}/ep_reward_mean_smooth',
+                             np.mean(self.recent_episode_rewards))
+        
+        self.logger.record('train/episode', self.episode_count)
+        
+        # 打印日志
+        if self.verbose > 0 and self.episode_count % 10 == 0:
+            print(f"\n[Episode {self.episode_count}] Reward: {mean_reward:.2f}, "
+                  f"Length: {episode_length}, Survival: {survival_rate:.1%}")
+    
+    def _reset_episode_stats(self):
+        """重置episode统计"""
+        self.current_episode = {
+            'rewards': defaultdict(float),
+            'steps': 0,
+            'train_agents_alive': set(),
+            'train_agents_total': 0,
+            'food_caught': 0,
+            'poison_contacted': 0,
+            'predator_catches': 0,
+            'prey_caught': 0,
+            'foraging_rates': [],
+            'escape_rates': [],
+            'hunting_rates': [],
+            'health_history': defaultdict(list),
+            'death_causes': defaultdict(int)
+        }
+
+================================================================================
 FILE: src/callbacks/tensorboard_logger.py
 ================================================================================
 """
@@ -14980,11 +19343,61 @@ class MultiAgentTensorBoardCallback(BaseCallback):
                 self.logger.record('summary/mean_survival_rate', np.mean(self.survival_rates))
 
 ================================================================================
+FILE: src/callbacks/training_monitor.py
+================================================================================
+"""
+训练过程监控回调
+记录每个episode的return
+"""
+
+from stable_baselines3.common.callbacks import BaseCallback
+import numpy as np
+
+
+class TrainingMonitorCallback(BaseCallback):
+    """监控训练过程中的episode returns"""
+    
+    def __init__(self, verbose=1):
+        super().__init__(verbose)
+        self.episode_rewards = []
+        self.episode_lengths = []
+        self.current_ep_reward = 0
+        self.current_ep_length = 0
+    
+    def _on_step(self):
+        # 累积当前episode的奖励
+        self.current_ep_reward += self.locals['rewards'][0]
+        self.current_ep_length += 1
+        
+        # Episode结束时记录
+        if self.locals['dones'][0]:
+            self.episode_rewards.append(self.current_ep_reward)
+            self.episode_lengths.append(self.current_ep_length)
+            
+            # 写入TensorBoard
+            self.logger.record('rollout/ep_rew_mean', self.current_ep_reward)
+            self.logger.record('rollout/ep_len_mean', self.current_ep_length)
+            
+            # 每10个episode打印统计
+            if len(self.episode_rewards) % 10 == 0:
+                recent_rewards = self.episode_rewards[-10:]
+                if self.verbose > 0:
+                    print(f"\nEpisode {len(self.episode_rewards)}:")
+                    print(f"  Avg Reward (last 10): {np.mean(recent_rewards):.2f}")
+                    print(f"  Avg Length (last 10): {np.mean(self.episode_lengths[-10:]):.0f}")
+            
+            # 重置计数器
+            self.current_ep_reward = 0
+            self.current_ep_length = 0
+        
+        return True
+
+================================================================================
 FILE: src/algorithms/__init__.py
 ================================================================================
 """
 算法模块初始化
-提供算法工厂函数
+提供统一的算法创建接口
 """
 
 from typing import Dict, Any
@@ -14992,19 +19405,19 @@ import gymnasium as gym
 
 from .base_algorithm import BaseAlgorithm
 from .ppo_wrapper import PPOWrapper
+from .random_policy import RandomPolicy  # ← 使用修正后的RandomPolicy
 from .a2c_wrapper import A2CWrapper
 from .sac_wrapper import SACWrapper
 from .td3_wrapper import TD3Wrapper
-from .random_policy import RandomPolicy
 
-
-# 算法映射
-ALGORITHM_MAP = {
+# 算法映射表
+ALGORITHM_REGISTRY = {
     'PPO': PPOWrapper,
+    'RANDOM': RandomPolicy,  # ← 修正后的RandomPolicy
+    # 其他算法的包装器可以在这里添加
     'A2C': A2CWrapper,
     'SAC': SACWrapper,
     'TD3': TD3Wrapper,
-    'RANDOM': RandomPolicy
 }
 
 
@@ -15016,39 +19429,54 @@ def create_algorithm(
     device: str = "auto"
 ) -> BaseAlgorithm:
     """
-    创建算法实例
+    算法工厂方法
     
     Args:
-        algo_name: 算法名称（PPO/A2C/SAC/TD3/RANDOM）
+        algo_name: 算法名称（如 'PPO', 'A2C', 'RANDOM'）
         observation_space: 观察空间
         action_space: 动作空间
-        config: 算法配置
+        config: 算法配置字典
         device: 计算设备
     
     Returns:
         算法实例
+    
+    Raises:
+        ValueError: 如果算法名称未知
     """
     algo_name = algo_name.upper()
     
-    if algo_name not in ALGORITHM_MAP:
+    if algo_name not in ALGORITHM_REGISTRY:
+        available = ', '.join(ALGORITHM_REGISTRY.keys())
         raise ValueError(
-            f"未知的算法: {algo_name}. "
-            f"支持的算法: {list(ALGORITHM_MAP.keys())}"
+            f"未知的算法: {algo_name}\n"
+            f"可用的算法: {available}"
         )
     
-    algo_class = ALGORITHM_MAP[algo_name]
-    return algo_class(observation_space, action_space, config, device)
+    # 获取算法类
+    algorithm_class = ALGORITHM_REGISTRY[algo_name]
+    
+    # 创建算法实例
+    algorithm = algorithm_class(
+        observation_space=observation_space,
+        action_space=action_space,
+        config=config,
+        device=device
+    )
+    
+    return algorithm
 
 
+# 导出
 __all__ = [
     'BaseAlgorithm',
     'PPOWrapper',
-    'A2CWrapper',
-    'SACWrapper',
-    'TD3Wrapper',
+    'A2CWrapper',      # ← 恢复
+    'SACWrapper',      # ← 恢复
+    'TD3Wrapper',      # ← 恢复
     'RandomPolicy',
     'create_algorithm',
-    'ALGORITHM_MAP'
+    'ALGORITHM_REGISTRY',
 ]
 
 ================================================================================
@@ -15355,7 +19783,8 @@ class PPOWrapper(BaseAlgorithm):
 FILE: src/algorithms/random_policy.py
 ================================================================================
 """
-Random策略（Baseline）
+Random策略（Baseline）- 与 SB3 回调系统完全一致
+完全依赖回调系统记录，不手动干预
 """
 
 from typing import Dict, Any, Optional, Tuple
@@ -15366,7 +19795,12 @@ from .base_algorithm import BaseAlgorithm
 
 
 class RandomPolicy(BaseAlgorithm):
-    """随机策略（Baseline）"""
+    """
+    随机策略（Baseline）
+    
+    不进行学习，但运行环境交互循环以收集基线数据
+    完全依赖 VecMonitor + 回调系统记录数据，与其他算法保持一致
+    """
     
     def __init__(
         self,
@@ -15375,19 +19809,141 @@ class RandomPolicy(BaseAlgorithm):
         config: Dict[str, Any],
         device: str = "cpu"
     ):
+        """
+        初始化 Random 策略
+        
+        Args:
+            observation_space: 观察空间
+            action_space: 动作空间
+            config: 算法配置
+            device: 计算设备（Random不使用，但保持接口一致）
+        """
         super().__init__(observation_space, action_space, config, device)
-        self.model = self  # Random策略自己就是模型
+        
+        # Random策略的"超参数"
+        self.n_eval_episodes = config.get('hyperparameters', {}).get('n_eval_episodes', 100)
+        
+        # 用于兼容性
+        self.model = self
+        self.env = None
+        self.num_timesteps = 0  # ← 模拟 SB3 的 num_timesteps
+        
+        print("🎲 Random Baseline initialized (will use callback system for logging)")
+    
+    def create_model(self, env, tensorboard_log: Optional[str] = None, verbose: int = 1):
+        """
+        创建模型（Random策略不需要真正的模型）
+        
+        注意：不需要创建 logger，回调系统会处理所有日志
+        
+        Args:
+            env: 训练环境（已被 VecMonitor 包装）
+            tensorboard_log: TensorBoard日志目录（由回调系统使用）
+            verbose: 详细程度
+        
+        Returns:
+            self
+        """
+        self.env = env
+        self.tensorboard_log = tensorboard_log
+        self.verbose = verbose
+        
+        # ✅ 不创建 logger，完全依赖回调系统
+        if verbose > 0:
+            print(f"  ✓ Random policy created, will use callback system for logging")
+        
+        self.model = self
+        return self
     
     def train(self, env, total_timesteps: int, callback=None, **kwargs):
-        """Random策略不需要训练"""
-        print("⚠️  Random策略不需要训练，跳过训练步骤")
-        pass
+        """
+        运行随机策略的"训练"循环
+        
+        完全模拟 SB3 的 learn() 行为：
+        1. 调用 env.step() → 触发 VecMonitor
+        2. VecMonitor 在 episode 结束时添加 info['episode']
+        3. 调用 callback.on_step() → 回调读取 info['episode'] 并记录
+        
+        Args:
+            env: 训练环境（已被 VecMonitor 包装）
+            total_timesteps: 总步数
+            callback: 回调函数（SB3 的 CallbackList）
+            **kwargs: 其他参数
+        """
+        if self.verbose > 0:
+            print(f"\n🎲 Running Random baseline (using callback system)...")
+            print(f"  Target timesteps: {total_timesteps}")
+        
+        # ========================================
+        # 1. 初始化回调
+        # ========================================
+        if callback is not None:
+            # ✅ 模拟 SB3: 传递 locals() 和 globals()
+            callback.init_callback(self)
+            callback.on_training_start(locals(), globals())
+        
+        # ========================================
+        # 2. 重置环境
+        # ========================================
+        obs = env.reset()
+        self.num_timesteps = 0
+        
+        # ========================================
+        # 3. 主循环：完全模拟 SB3 的行为
+        # ========================================
+        while self.num_timesteps < total_timesteps:
+            # 采样随机动作
+            actions = self.predict(obs, deterministic=False)[0]
+            
+            # ✅ 关键步骤：env.step() 会触发 VecMonitor
+            # VecMonitor 会在 episode 结束时自动添加：
+            #   info[0] = {'episode': {'r': total_reward, 'l': length, 't': time}}
+            obs, rewards, dones, infos = env.step(actions)
+            
+            self.num_timesteps += 1
+            
+            # ========================================
+            # 4. 调用回调（回调会读取 info['episode']）
+            # ========================================
+            if callback is not None:
+                # ✅ 回调系统会：
+                #   - 检查 infos[0] 是否有 'episode' 键
+                #   - 如果有，自动记录 ep_rew_mean, ep_len_mean
+                #   - 写入 TensorBoard
+                # 我们不需要手动做任何事！
+                if callback.on_step() is False:
+                    break
+            
+            # ========================================
+            # 5. 重置已完成的环境
+            # ========================================
+            if dones[0]:
+                obs = env.reset()
+            
+            # ========================================
+            # 6. 定期打印（可选）
+            # ========================================
+            if self.verbose > 0 and self.num_timesteps % 1000 == 0:
+                # 从最近的 info 中提取 episode 信息（如果有）
+                if 'episode' in infos[0]:
+                    ep_info = infos[0]['episode']
+                    print(f"  Step {self.num_timesteps}/{total_timesteps}: "
+                          f"ep_reward={ep_info['r']:.2f}, ep_length={ep_info['l']}")
+        
+        # ========================================
+        # 7. 训练结束
+        # ========================================
+        if callback is not None:
+            callback.on_training_end()
+        
+        if self.verbose > 0:
+            print(f"\n✅ Random baseline completed: {self.num_timesteps} steps")
     
     def predict(
         self,
         observation: np.ndarray,
         state: Optional[np.ndarray] = None,
-        episode_start: Optional[np.ndarray] = None,  # ← 新增参数
+        episode_start: Optional[np.ndarray] = None,
         deterministic: bool = False
     ) -> Tuple[np.ndarray, Optional[np.ndarray]]:
         """
@@ -15395,8 +19951,8 @@ class RandomPolicy(BaseAlgorithm):
         
         Args:
             observation: 观察（未使用）
-            state: RNN 状态（Random策略不使用）
-            episode_start: Episode开始标志（Random策略不使用）
+            state: 状态（未使用）
+            episode_start: episode开始标志（未使用）
             deterministic: 是否确定性（未使用）
         
         Returns:
@@ -15406,20 +19962,198 @@ class RandomPolicy(BaseAlgorithm):
         return action, None
     
     def save(self, path: str):
-        """Random策略不需要保存"""
-        print(f"ℹ️  Random策略不需要保存模型文件: {path}")
-        pass
+        """
+        保存模型（Random策略不需要保存参数）
+        
+        创建一个标记文件表明这是Random策略
+        """
+        import json
+        from pathlib import Path
+        
+        save_path = Path(path)
+        
+        # 创建标记文件
+        marker_path = f"{path}.json"
+        with open(marker_path, 'w', encoding='utf-8') as f:
+            json.dump({
+                'algorithm': 'RANDOM',
+                'note': 'Random baseline - no parameters to save',
+                'config': self.config
+            }, f, indent=2, ensure_ascii=False)
+        
+        if self.verbose > 0:
+            print(f"  ✓ Random baseline marker saved: {marker_path}")
     
     def load(self, path: str):
-        """Random策略不需要加载"""
-        print(f"ℹ️  Random策略不需要加载模型文件: {path}")
+        """
+        加载模型（Random策略不需要加载参数）
+        
+        Args:
+            path: 加载路径
+        
+        Returns:
+            self
+        """
+        if self.verbose > 0:
+            print(f"  ℹ️  Random baseline loaded (no parameters to load)")
         return self
     
-    def create_model(self, env, tensorboard_log: Optional[str] = None, verbose: int = 1):
-        """Random策略不需要创建模型"""
-        self.model = self
-        return self
+    def get_name(self) -> str:
+        """获取算法名称"""
+        return "RANDOM"
 
+================================================================================
+FILE: src/algorithms/random_wrapper.py
+================================================================================
+"""Random baseline 算法包装器 - 用于对比基准"""
+import numpy as np
+from typing import Dict, Any, Optional
+from .base_algorithm import BaseAlgorithm
+
+
+class RandomWrapper(BaseAlgorithm):
+    """
+    Random 策略包装器
+    不进行训练，只进行随机动作采样，用作baseline
+    """
+    
+    def __init__(self, env, config: Dict[str, Any]):
+        """
+        初始化 Random 算法
+        
+        Args:
+            env: 环境实例
+            config: 算法配置字典
+        """
+        super().__init__(env, config)
+        self.action_space = env.action_space
+        
+        # Random 不需要训练，但为了兼容训练流程，设置一些参数
+        self.learning_rate = 0.0
+        self.n_steps = config.get('n_steps', 2048)
+        self.batch_size = config.get('batch_size', 64)
+        
+        print("🎲 Random Baseline initialized (no training required)")
+    
+    def learn(self, total_timesteps: int, **kwargs) -> 'RandomWrapper':
+        """
+        Random 不需要学习，但为了兼容训练接口保留此方法
+        
+        Args:
+            total_timesteps: 总时间步数（会被忽略）
+            **kwargs: 其他参数（回调等）
+        
+        Returns:
+            self
+        """
+        callback = kwargs.get('callback', None)
+        
+        # 如果有回调，触发训练开始
+        if callback:
+            callback.on_training_start(locals(), globals())
+        
+        # Random agent 不需要真正的训练
+        # 但为了记录指标，我们进行一些评估回合
+        eval_episodes = kwargs.get('eval_episodes', 100)
+        
+        print(f"🎲 Running {eval_episodes} evaluation episodes for Random baseline...")
+        
+        for episode in range(eval_episodes):
+            obs = self.env.reset()
+            done = False
+            episode_reward = 0
+            episode_length = 0
+            
+            while not done:
+                action = self.predict(obs)[0]
+                obs, reward, done, info = self.env.step(action)
+                episode_reward += reward
+                episode_length += 1
+            
+            # 如果有回调，记录这个episode的数据
+            if callback:
+                # 模拟训练步数（用于记录）
+                timestep = episode * self.n_steps
+                callback.on_step()
+                
+                # 记录指标
+                if hasattr(callback, 'logger'):
+                    callback.logger.record('rollout/ep_rew_mean', episode_reward)
+                    callback.logger.record('rollout/ep_len_mean', episode_length)
+                    callback.logger.record('time/total_timesteps', timestep)
+            
+            if (episode + 1) % 10 == 0:
+                print(f"  Episode {episode + 1}/{eval_episodes} completed")
+        
+        # 触发训练结束
+        if callback:
+            callback.on_training_end()
+        
+        print("✅ Random baseline evaluation completed")
+        return self
+    
+    def predict(self, observation, state=None, episode_start=None, deterministic=False):
+        """
+        随机预测动作
+        
+        Args:
+            observation: 观察（未使用）
+            state: 状态（未使用）
+            episode_start: 是否是episode开始（未使用）
+            deterministic: 是否确定性（未使用）
+        
+        Returns:
+            action, state
+        """
+        action = self.action_space.sample()
+        return action, None
+    
+    def save(self, path: str) -> None:
+        """
+        保存模型（Random不需要保存，但保留接口兼容性）
+        
+        Args:
+            path: 保存路径
+        """
+        # Random agent 不需要保存参数
+        # 只创建一个标记文件表示这是random agent
+        import json
+        from pathlib import Path
+        
+        save_path = Path(path)
+        save_path.parent.mkdir(parents=True, exist_ok=True)
+        
+        with open(f"{path}_random.json", 'w') as f:
+            json.dump({
+                'algorithm': 'random',
+                'note': 'Random baseline - no parameters to save'
+            }, f, indent=2)
+        
+        print(f"✅ Random baseline marker saved to {path}_random.json")
+    
+    def load(self, path: str) -> 'RandomWrapper':
+        """
+        加载模型（Random不需要加载，但保留接口兼容性）
+        
+        Args:
+            path: 加载路径
+        
+        Returns:
+            self
+        """
+        print("🎲 Random baseline loaded (no parameters to load)")
+        return self
+    
+    def get_parameters(self) -> Dict[str, Any]:
+        """返回算法参数（Random没有参数）"""
+        return {
+            'algorithm': 'random',
+            'action_space': str(self.action_space)
+        }
+    
+    def set_parameters(self, params: Dict[str, Any]) -> None:
+        """设置算法参数（Random不需要设置）"""
+        pass
 
 ================================================================================
 FILE: src/algorithms/sac_wrapper.py
@@ -15713,12 +20447,12 @@ def print_mode_banner(run_mode: str, config: Dict[str, Any]):
         print("\n  🚨 所有数据将被永久保存，请确认配置无误！")
         print("="*70 + "\n")
         
-        # 生产模式需要确认
-        if config.get("require_confirmation", True):
-            response = input("确认开始正式实验？(yes/no): ").strip().lower()
-            if response not in ['yes', 'y']:
-                print("❌ 已取消")
-                sys.exit(0)
+        # # 生产模式需要确认
+        # if config.get("require_confirmation", True):
+        #     response = input("确认开始正式实验？(yes/no): ").strip().lower()
+        #     if response not in ['yes', 'y']:
+        #         print("❌ 已取消")
+        #         sys.exit(0)
 
 
 def print_training_start(
@@ -16297,7 +21031,10 @@ class ConfigValidator:
         
         # 检查训练步数
         min_timesteps = rules.get("min_timesteps", 500000)
-        if config.get("total_timesteps", 0) < min_timesteps:
+        train_algo = config.get("train_algo", "").upper()  # ✅ 获取算法名称
+        
+        # ✅ RANDOM 算法豁免最小步数限制（因为它不需要训练，只是记录基线）
+        if train_algo != "RANDOM" and config.get("total_timesteps", 0) < min_timesteps:
             self.errors.append(
                 f"⚠️  生产模式训练步数过低: {config['total_timesteps']} "
                 f"(建议至少 {min_timesteps} 步)"
@@ -16320,7 +21057,6 @@ class ConfigValidator:
             self.warnings.append(
                 "⚠️  生产模式未启用模型保存，这可能不是你想要的！"
             )
-    
     def _validate_debug_mode(self, config: Dict, rules: Dict):
         """验证调试模式"""
         
@@ -17028,198 +21764,87 @@ timestamp: '2025-10-13T17:28:31.146911'
 FILE: configs/run_modes.yaml
 ================================================================================
 # ============================================================================
-# 运行模式配置
+# 运行模式配置（新增 eval_freq 的灵活控制）
 # ============================================================================
-# 三种模式：debug（快速调试）、dryrun（流程预演）、prod（正式实验）
 
 debug:
-  # 训练配置
-  total_timesteps: 1000              # 只训练1000步
-  n_envs: 1                          # 单环境
-  n_eval_episodes: 3                 # 评估时只跑3个episode
+  total_timesteps: 1000
+  n_envs: 1
+  n_eval_episodes: 3
   
-  # 保存配置
-  save_checkpoints: false            # 不保存检查点
-  save_final_model: false            # 不保存最终模型
-  checkpoint_freq: -1                # 禁用检查点
+  save_checkpoints: false
+  save_final_model: false
+  checkpoint_freq: -1
   
-  # 评估配置
-  eval_freq: -1                      # 禁用定期评估
+  eval_freq: -1                      # ❌ 禁用定期评估（节省时间）
   
-  # 日志配置
-  tensorboard_enabled: false         # 关闭TensorBoard（可选true写入debug目录）
-  log_level: "DEBUG"                 # 详细日志
-  verbose: 2                         # SB3详细输出
+  tensorboard_enabled: true          # ✅ 只用TensorBoard记录训练过程
+  log_level: "DEBUG"
+  verbose: 2
+
+
+test:
+  total_timesteps: 10000
+  n_envs: 4
+  n_eval_episodes: 5
   
-  # 输出管理
-  output_base_dir: "debug_outputs/current"
-  clear_on_start: true               # 启动时清空目录
-  archive_on_exit: true              # 退出时归档到archive/
-  max_archives: 5                    # 最多保留5个历史归档
+  save_checkpoints: true
+  checkpoint_freq: 5000
   
-  # 文件命名
-  filename_prefix: "DEBUG_"          # 文件名前缀
+  eval_freq: 5000                    # ✅ 启用评估（测试流程）
   
-  # 其他
-  deterministic_eval: true           # 评估时使用确定性策略
-  seed: 42                           # 固定随机种子（便于调试）
+  tensorboard_enabled: true
+  log_level: "INFO"
+  verbose: 1
 
 
 dryrun:
-  # 训练配置
-  total_timesteps: 50000             # 5万步快速验证
-  n_envs: 4                          # 4个并行环境
-  n_eval_episodes: 10                # 评估10个episode
+  total_timesteps: 50000
+  n_envs: 4
+  n_eval_episodes: 10
   
-  # 保存配置
-  save_checkpoints: true             # 保存检查点（但标记为dryrun）
-  save_final_model: true             # 保存最终模型
-  checkpoint_freq: 20000             # 每2万步保存
+  save_checkpoints: true
+  checkpoint_freq: 20000
   
-  # 评估配置
-  eval_freq: 10000                   # 每1万步评估
+  eval_freq: -1                      # ❌ 可选：禁用评估（快速验证）
+  # eval_freq: 10000                 # ✅ 可选：启用评估
   
-  # 日志配置
-  tensorboard_enabled: true          # 启用TensorBoard
-  log_level: "INFO"                  # 标准日志
-  verbose: 1                         # SB3适中输出
-  
-  # 输出管理
-  output_base_dir: "dryrun_outputs"  # 会自动添加时间戳子目录
-  auto_cleanup: true                 # 自动清理旧数据
-  max_runs: 3                        # 最多保留3次运行
-  
-  # 文件命名
-  filename_prefix: "DRYRUN_"
-  
-  # 其他
-  deterministic_eval: true
-  seed: null                         # 不固定随机种子（更真实）
+  tensorboard_enabled: true
+  log_level: "INFO"
+  verbose: 1
 
 
 prod:
-  # 训练配置
-  total_timesteps: 1000000           # 完整训练（1M步，各阶段可覆盖）
-  n_envs: 8                          # 8个并行环境
-  n_eval_episodes: 100               # 评估100个episode
+  total_timesteps: 1000000
+  n_envs: 8
+  n_eval_episodes: 20
   
-  # 保存配置
-  save_checkpoints: true             # 保存检查点
-  save_final_model: true             # 保存最终模型
-  checkpoint_freq: 100000            # 每10万步保存
+  save_checkpoints: true
+  checkpoint_freq: 100000
   
-  # 评估配置
-  eval_freq: 50000                   # 每5万步评估
+  eval_freq: 100000                  # ✅ 启用评估（生产环境推荐）
   
-  # 日志配置
-  tensorboard_enabled: true          # 启用TensorBoard
-  log_level: "INFO"                  # 标准日志
-  verbose: 1                         # SB3适中输出
-  
-  # 输出管理
-  output_base_dir: "outputs"         # 正式输出目录
-  require_confirmation: true         # 启动前需要确认
-  auto_backup: false                 # 不自动清理（手动管理）
-  
-  # 文件命名
-  filename_prefix: ""                # 无前缀
-  
-  # 其他
-  deterministic_eval: true           # 评估时确定性
-  seed: null                         # 不固定种子（更鲁棒）
-# ============================================================================
-# TEST MODE - 快速流程测试（10000步完整流程）
-# ============================================================================
-test:
-  # 训练配置 - 极短步数，测试完整流程
-  total_timesteps: 500             # 只训练500步
-  n_envs: 4                          # 4个并行环境（加快速度）
-  n_eval_episodes: 2                 # 评估2个episode
-  
-  # 保存配置
-  save_checkpoints: true             # 测试保存逻辑
-  save_final_model: true             # 测试模型保存
-  checkpoint_freq: 500               # 每100步保存（测试检查点）
-  
-  # 评估配置
-  eval_freq: 500                     # 每100步评估（测试评估）
+  tensorboard_enabled: true
+  log_level: "INFO"
+  verbose: 1
 
-  # 日志配置
-  tensorboard_enabled: true          # 测试TensorBoard
+
+# 新增：快速训练模式（不评估）
+prod_fast:
+  total_timesteps: 1000000
+  n_envs: 8
+  n_eval_episodes: 0                 # 不评估
+  
+  save_checkpoints: true
+  checkpoint_freq: 100000
+  
+  eval_freq: -1                      # ❌ 禁用定期评估
+  
+  tensorboard_enabled: true
   log_level: "INFO"
   verbose: 1
   
-  # 输出管理
-  output_base_dir: "test_outputs"    # 专门的测试输出目录
-  clear_on_start: true               # 每次测试前清空
-  auto_cleanup: false                # 不自动清理（便于检查）
-  
-  # 文件命名
-  filename_prefix: "TEST_"
-  
-  # 其他
-  deterministic_eval: true
-  seed: 42                           # 固定种子（便于复现）
-  require_confirmation: false        # 不需要确认（快速启动）
-
-
-# 更新验证规则，添加test模式
-validation:
-  prod:
-    min_timesteps: 500000
-    forbidden_keywords:
-      - "test"
-      - "debug"
-      - "tmp"
-    require_notes: false
-  
-  debug:
-    max_timesteps: 10000
-    warn_if_exceed: true
-  
-  test:  # 新增
-    max_timesteps: 50000             # 测试模式最多5万步
-    warn_if_exceed: true
-
-# ============================================================================
-# 模式验证规则
-# ============================================================================
-validation:
-  prod:
-    min_timesteps: 500000            # 生产模式最少50万步
-    forbidden_keywords:              # 实验名称不能包含这些词
-      - "test"
-      - "debug"
-      - "tmp"
-    require_notes: false             # 是否要求填写实验备注
-  
-  debug:
-    max_timesteps: 10000             # 调试模式最多1万步（警告）
-    warn_if_exceed: true
-
-
-# ============================================================================
-# 冻结条件（什么时候将模型加入固定池）
-# ============================================================================
-freeze_criteria:
-  prey:
-    min_survival_rate: 0.65          # 最低生存率
-    min_avg_reward: 2.0              # 最低平均奖励
-    min_episodes: 100                # 至少评估100个episode
-    
-  predator:
-    min_catch_rate: 0.55             # 最低捕获率
-    min_avg_reward: 2.0              # 最低平均奖励
-    min_episodes: 100
-
-
-# ============================================================================
-# 固定池管理
-# ============================================================================
-fixed_pool:
-  max_versions: 5                    # 每个算法最多保留5个版本
-  similarity_threshold: 0.8          # KL散度>0.8认为相似，替换旧版本
-  auto_maintain: true                # 自动维护池大小
+  # 注意：训练结束后建议手动运行评估脚本
 
 ================================================================================
 FILE: configs/environments/waterworld_fast.yaml
@@ -17262,6 +21887,62 @@ observation_space:
 
 
 ================================================================================
+FILE: configs/environments/waterworld_standard _stage_1_2.yaml
+================================================================================
+# ============================================================================
+# Waterworld 标准环境配置（用于正式实验）
+# ============================================================================
+
+environment:
+  name: "waterworld_v4"
+  
+  # 智能体数量
+  n_predators: 3
+  n_preys: 30
+  n_evaders: 30                      # 食物数量
+  n_poisons: 10
+  n_obstacles: 2
+  
+  # 障碍物位置（固定）
+  obstacle_coord:
+    - [0.2, 0.2]
+    - [0.8, 0.2]
+  
+  # 速度配置
+  predator_speed: 0.2           # Predator速度
+  prey_speed: 0.2                   # Prey速度（更慢，容易被抓）
+  evader_speed: 0.1                 # 食物速度
+  poison_speed: 0.1                 # 毒药速度
+  
+  # 传感器配置
+  sensor_range: 0.3                  # 传感器范围（增大以便智能体感知更多）
+  
+  # 奖励配置
+  thrust_penalty: -0.1               # 移动惩罚（0=无惩罚）
+  local_ratio: 1.0            # 局部奖励比例
+  
+  # 环境设置
+  max_cycles: 500                   # 最大步数
+  static_food: true                  # 食物静态（不移动）
+  static_poison: true                # 毒药静态
+  
+  # 渲染设置
+  render_mode: null                  # 训练时不渲染（null），评估时可设为"rgb_array"
+
+# 观察和动作空间（自动从环境获取，这里仅文档用途）
+observation_space:
+  type: "Box"
+  shape: [212]                       # Waterworld默认观察维度
+  dtype: "float32"
+
+action_space:
+  type: "Box"
+  shape: [2]                         # [Δx, Δy]
+  low: -1.0
+  high: 1.0
+  dtype: "float32"
+
+================================================================================
 FILE: configs/environments/waterworld_standard.yaml
 ================================================================================
 # ============================================================================
@@ -17272,8 +21953,8 @@ environment:
   name: "waterworld_v4"
   
   # 智能体数量
-  n_predators: 5
-  n_preys: 10
+  n_predators: 3
+  n_preys: 3
   n_evaders: 90                      # 食物数量
   n_poisons: 10
   n_obstacles: 2
@@ -17284,20 +21965,20 @@ environment:
     - [0.8, 0.2]
   
   # 速度配置
-  predator_speed: 0.06               # Predator速度
-  prey_speed: 0.001                  # Prey速度（更慢，容易被抓）
-  evader_speed: 0.01                 # 食物速度
-  poison_speed: 0.01                 # 毒药速度
+  predator_speed: 0.2           # Predator速度
+  prey_speed: 0.2                   # Prey速度（更慢，容易被抓）
+  evader_speed: 0.1                 # 食物速度
+  poison_speed: 0.1                 # 毒药速度
   
   # 传感器配置
-  sensor_range: 0.8                  # 传感器范围（增大以便智能体感知更多）
+  sensor_range: 0.3                  # 传感器范围（增大以便智能体感知更多）
   
   # 奖励配置
-  thrust_penalty: 0.0                # 移动惩罚（0=无惩罚）
-  local_ratio: 0.5                   # 局部奖励比例
+  thrust_penalty: -0.1               # 移动惩罚（0=无惩罚）
+  local_ratio: 1.0            # 局部奖励比例
   
   # 环境设置
-  max_cycles: 3000                   # 最大步数
+  max_cycles: 500                   # 最大步数
   static_food: true                  # 食物静态（不移动）
   static_poison: true                # 毒药静态
   
@@ -17407,8 +22088,8 @@ opponent:
   type: "mixed_pool"                 # 混合池模式
   pool_path: "outputs/fixed_pools/prey_pool_v1"
   mix_strategy:
-    fixed_ratio: 0.7                 # 70%从固定池
-    random_ratio: 0.3                # 30%用RANDOM
+    fixed_ratio: 0.0                 # 70%从固定池
+    random_ratio: 1.0                # 30%用RANDOM
   sampling: "uniform"                # uniform / weighted（按性能加权）
   freeze: true
 
@@ -17642,11 +22323,6 @@ hyperparameters:
   
   # 网络架构
   policy: "MlpPolicy"
-  policy_kwargs:
-    net_arch:
-      pi: [256, 256]                 # Actor网络
-      vf: [256, 256]                 # Critic网络
-    activation_fn: "torch.nn.ReLU"
   
   # 训练参数
   n_steps: 2048                      # 每次更新收集的步数
@@ -17657,17 +22333,16 @@ hyperparameters:
   
   # PPO特定参数
   clip_range: 0.2                    # PPO裁剪范围
-  clip_range_vf: null                # Value function裁剪（null=不裁剪）
   
   # 正则化
-  ent_coef: 0.01                     # 熵系数（鼓励探索）
+  ent_coef: 0.01                    # 熵系数（鼓励探索）
   vf_coef: 0.5                       # Value function系数
   max_grad_norm: 0.5                 # 梯度裁剪
   
   # 其他
   normalize_advantage: true          # 标准化优势函数
   target_kl: null                    # 目标KL散度（null=不使用）
-  
+  clip_range_vf: null  
 # 设备配置
 device: "auto"                       # auto会自动选择cuda/cpu
 

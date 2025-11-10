@@ -44,6 +44,18 @@ def train_one_predator_algo(algo: str, args, stage_config: dict):
     print(f"{'记录' if algo == 'RANDOM' else '训练'} {algo}_predator vs prey_pool_v1")
     print(f"{'='*70}\n")
     
+    # ✅ 修复：正确确定训练步数
+    if args.timesteps is not None:
+        # 命令行参数优先级最高
+        timesteps = args.timesteps
+    elif algo == 'RANDOM':
+        # RANDOM 只需要运行足够的 episodes 来记录基线
+        timesteps = 50000  # 大约 100 个 episodes
+    else:
+        # 从配置中获取默认值
+        training_config = stage_config.get('training', {}).get(args.mode, {})
+        timesteps = training_config.get('total_timesteps', 1000000)
+    
     # 构建对手配置
     opponent_config = {
         'type': 'mixed_pool',
@@ -56,31 +68,25 @@ def train_one_predator_algo(algo: str, args, stage_config: dict):
         'freeze': True
     }
     
-    # ✅ 添加这段：确定训练步数
-    if algo == 'RANDOM':
-        # RANDOM 只需要运行足够的 episodes 来记录基线
-        timesteps = 50000  # 大约 50 个 episodes
-    else:
-        # 正常算法的训练步数
-        timesteps = args.timesteps
     # ✅ 根据模式选择环境配置
     if args.mode == 'test':
         env_config_name = 'waterworld_fast'
         print(f"🏃 测试模式，使用快速环境: max_cycles=500")
     else:
         env_config_name = 'waterworld_standard'
+    
     # 创建训练器
     trainer = MultiAgentTrainer(
         train_side='predator',
         train_algo=algo,
         opponent_config=opponent_config,
         experiment_name=f"{algo}_predator_guided",
-        env_config=get_env_config(env_config_name),  # ✅ 使用动态环境
         stage_name=stage_config['stage']['name'],
         generation=stage_config['stage']['generation'],
         version='v1',
         run_mode=args.mode,
-        total_timesteps=timesteps,  # ✅ 使用 timesteps 而不是 args.timesteps
+        env_config=get_env_config(env_config_name),
+        total_timesteps=timesteps,  # ✅ 使用修正后的 timesteps
         device=args.device
     )
     
@@ -89,7 +95,6 @@ def train_one_predator_algo(algo: str, args, stage_config: dict):
     freeze_criteria = freeze_config.get('criteria', {})
     
     # 运行训练
-    # RANDOM 不需要保存到池
     save_to_pool = freeze_config.get('enabled', False) if algo != 'RANDOM' else False
     
     eval_results = trainer.run(
@@ -100,7 +105,6 @@ def train_one_predator_algo(algo: str, args, stage_config: dict):
     )
     
     return eval_results
-
 def main():
     """主函数"""
     args = parse_args()

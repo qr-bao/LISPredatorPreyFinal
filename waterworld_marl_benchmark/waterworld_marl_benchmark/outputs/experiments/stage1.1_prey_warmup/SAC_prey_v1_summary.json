@@ -5,14 +5,14 @@
   "train_algo": "SAC",
   "version": "v1",
   "generation": 0,
-  "run_mode": "test",
+  "run_mode": "prod",
   "opponent": "RANDOM_pred",
   "training_config": {
-    "total_timesteps": 500,
-    "n_envs": 4,
-    "eval_freq": 500,
-    "checkpoint_freq": 500,
-    "n_eval_episodes": 2,
+    "total_timesteps": 1000000,
+    "n_envs": 8,
+    "eval_freq": 100000,
+    "checkpoint_freq": 100000,
+    "n_eval_episodes": 20,
     "save_checkpoints": true,
     "save_final_model": true,
     "tensorboard_enabled": true,
@@ -21,8 +21,8 @@
     "show_progress": true,
     "check_freeze": false
   },
-  "training_time_seconds": 75.70020174980164,
-  "final_model_path": "outputs/saved_models/stage1.1_prey_warmup/SAC_prey_v1_vs_RANDOM_pred_20251013_201039.zip",
+  "training_time_seconds": 18181.51080083847,
+  "final_model_path": "outputs/saved_models/stage1.1_prey_warmup/SAC_prey_v1_vs_RANDOM_pred_20251015_164831.zip",
   "notes": "",
-  "saved_at": "2025-10-13T20:10:39.592334"
+  "saved_at": "2025-10-15T16:48:31.817420"
 }

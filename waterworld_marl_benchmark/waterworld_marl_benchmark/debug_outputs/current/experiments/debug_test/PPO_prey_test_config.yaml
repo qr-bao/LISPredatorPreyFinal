@@ -1,0 +1,114 @@
+config:
+  algo_config:
+    algorithm:
+      class: stable_baselines3.PPO
+      name: PPO
+    device: auto
+    hyperparameters:
+      batch_size: 64
+      clip_range: 0.2
+      clip_range_vf: null
+      ent_coef: 0.01
+      gae_lambda: 0.95
+      gamma: 0.99
+      learning_rate: 0.0003
+      max_grad_norm: 0.5
+      n_epochs: 10
+      n_steps: 2048
+      normalize_advantage: true
+      policy: MlpPolicy
+      policy_kwargs:
+        activation_fn: torch.nn.ReLU
+        net_arch:
+          pi:
+          - 256
+          - 256
+          vf:
+          - 256
+          - 256
+      target_kl: null
+      vf_coef: 0.5
+    seed: null
+  device: cpu
+  env_config:
+    action_space:
+      dtype: float32
+      high: 1.0
+      low: -1.0
+      shape:
+      - 2
+      type: Box
+    environment:
+      evader_speed: 0.01
+      local_ratio: 1.0
+      max_cycles: 3000
+      n_evaders: 40
+      n_obstacles: 2
+      n_poisons: 10
+      n_predators: 8
+      n_preys: 8
+      name: waterworld_v4
+      obstacle_coord:
+      - - 0.2
+        - 0.2
+      - - 0.8
+        - 0.2
+      poison_speed: 0.01
+      predator_speed: 0.25
+      prey_speed: 0.2
+      render_mode: null
+      sensor_range: 0.3
+      static_food: true
+      static_poison: true
+      thrust_penalty: -0.1
+    observation_space:
+      dtype: float32
+      shape:
+      - 212
+      type: Box
+  experiment_name: quick_test_PPO_prey
+  generation: 0
+  mode_config:
+    archive_on_exit: true
+    checkpoint_freq: -1
+    clear_on_start: true
+    deterministic_eval: true
+    eval_freq: -1
+    filename_prefix: DEBUG_
+    log_level: DEBUG
+    max_archives: 5
+    n_envs: 1
+    n_eval_episodes: 3
+    output_base_dir: debug_outputs/current
+    save_checkpoints: false
+    save_final_model: false
+    seed: 42
+    tensorboard_enabled: false
+    total_timesteps: 1000
+    verbose: 2
+  notes: ''
+  opponent_config:
+    algorithm: RANDOM
+    freeze: true
+    side: predator
+    type: algorithm
+  run_mode: debug
+  seed: null
+  stage_name: debug_test
+  train_algo: PPO
+  train_side: prey
+  training_config:
+    check_freeze: false
+    checkpoint_freq: -1
+    deterministic_eval: true
+    eval_freq: -1
+    n_envs: 1
+    n_eval_episodes: 3
+    save_checkpoints: false
+    save_final_model: false
+    show_progress: true
+    tensorboard_enabled: false
+    total_timesteps: 10000
+    verbose: 2
+  version: test
+timestamp: '2025-10-14T20:39:56.128871'

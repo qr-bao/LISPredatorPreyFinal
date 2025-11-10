@@ -1,0 +1,69 @@
+{
+  "algorithm": "PPO",
+  "train_side": "prey",
+  "opponent": "RANDOM",
+  "env_config": "waterworld_standard",
+  "total_timesteps": 20000,
+  "eval_freq": 5000,
+  "eval_episodes": 5,
+  "timestamp": "20251015_033249",
+  "model_path": "validation_outputs/PPO_prey_vs_RANDOM_waterworld_standard_20251015_033249.zip",
+  "eval_points": [
+    {
+      "step": 5000,
+      "metrics": {
+        "episode_return_mean": 3.2384562492370605,
+        "episode_return_std": 6.214509963989258,
+        "foraging_rate_mean": 0.0,
+        "escape_rate_mean": 0.0,
+        "hunting_rate_mean": 0.0,
+        "desr_mean": 0.0,
+        "mdsd_mean": 0.0,
+        "episode_length_mean": 1001.0,
+        "n_episodes": 5
+      }
+    },
+    {
+      "step": 10000,
+      "metrics": {
+        "episode_return_mean": 2.5410943031311035,
+        "episode_return_std": 6.452830791473389,
+        "foraging_rate_mean": 0.0,
+        "escape_rate_mean": 0.0,
+        "hunting_rate_mean": 0.0,
+        "desr_mean": 0.0,
+        "mdsd_mean": 0.0,
+        "episode_length_mean": 1001.0,
+        "n_episodes": 5
+      }
+    },
+    {
+      "step": 15000,
+      "metrics": {
+        "episode_return_mean": -5.353915214538574,
+        "episode_return_std": 6.86611795425415,
+        "foraging_rate_mean": 0.0,
+        "escape_rate_mean": 0.0,
+        "hunting_rate_mean": 0.0,
+        "desr_mean": 0.0,
+        "mdsd_mean": 0.0,
+        "episode_length_mean": 1001.0,
+        "n_episodes": 5
+      }
+    },
+    {
+      "step": 20000,
+      "metrics": {
+        "episode_return_mean": 1.2381900548934937,
+        "episode_return_std": 7.738738059997559,
+        "foraging_rate_mean": 0.0,
+        "escape_rate_mean": 0.0,
+        "hunting_rate_mean": 0.0,
+        "desr_mean": 0.0,
+        "mdsd_mean": 0.0,
+        "episode_length_mean": 1001.0,
+        "n_episodes": 5
+      }
+    }
+  ]
+}

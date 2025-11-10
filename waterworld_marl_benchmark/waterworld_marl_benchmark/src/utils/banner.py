@@ -62,12 +62,12 @@ def print_mode_banner(run_mode: str, config: Dict[str, Any]):
         print("\n  🚨 所有数据将被永久保存，请确认配置无误！")
         print("="*70 + "\n")
         
-        # 生产模式需要确认
-        if config.get("require_confirmation", True):
-            response = input("确认开始正式实验？(yes/no): ").strip().lower()
-            if response not in ['yes', 'y']:
-                print("❌ 已取消")
-                sys.exit(0)
+        # # 生产模式需要确认
+        # if config.get("require_confirmation", True):
+        #     response = input("确认开始正式实验？(yes/no): ").strip().lower()
+        #     if response not in ['yes', 'y']:
+        #         print("❌ 已取消")
+        #         sys.exit(0)
 
 
 def print_training_start(

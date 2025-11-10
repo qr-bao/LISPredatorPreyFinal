@@ -13,11 +13,6 @@ hyperparameters:
   
   # 网络架构
   policy: "MlpPolicy"
-  policy_kwargs:
-    net_arch:
-      pi: [256, 256]                 # Actor网络
-      vf: [256, 256]                 # Critic网络
-    activation_fn: "torch.nn.ReLU"
   
   # 训练参数
   n_steps: 2048                      # 每次更新收集的步数
@@ -28,17 +23,16 @@ hyperparameters:
   
   # PPO特定参数
   clip_range: 0.2                    # PPO裁剪范围
-  clip_range_vf: null                # Value function裁剪（null=不裁剪）
   
   # 正则化
-  ent_coef: 0.01                     # 熵系数（鼓励探索）
+  ent_coef: 0.01                    # 熵系数（鼓励探索）
   vf_coef: 0.5                       # Value function系数
   max_grad_norm: 0.5                 # 梯度裁剪
   
   # 其他
   normalize_advantage: true          # 标准化优势函数
   target_kl: null                    # 目标KL散度（null=不使用）
-  
+  clip_range_vf: null  
 # 设备配置
 device: "auto"                       # auto会自动选择cuda/cpu
 

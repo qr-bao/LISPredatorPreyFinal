@@ -443,7 +443,16 @@ class WaterworldBase:
         render_mode=None,
         FPS=FPS,
     ):
-        self.pixel_scale = 30 * 25 * 1
+        
+        # ==================== ✅ 第二步：定义collision_type常量 ====================
+        # 注意：这里只是定义，暂时不改变实际使用
+        self.COLLTYPE_PREDATOR = 1
+        self.COLLTYPE_PREY = 2
+        self.COLLTYPE_FOOD = 1000
+        self.COLLTYPE_POISON = 2000
+        self.COLLTYPE_OBSTACLE = 3000
+        # ==================== 常量定义结束 ====================
+        self.pixel_scale = 30 * 25 * 2
         self.clock = pygame.time.Clock()
         self.FPS = FPS
 
@@ -543,13 +552,23 @@ class WaterworldBase:
             return self._generate_speed(max_speed)
 
     def remove_agent_from_space(self, agent_id):
+        """
+        第三步优化：不需要移除碰撞处理器（处理器是全局共享的）
+        """
         if agent_id in self.removed_agents:
             return
+        
         agent = self.agents[agent_id]
+        
+        # 1. 从物理空间移除
         if agent.body in self.space.bodies:
             self.space.remove(agent.body, agent.shape)
-        self.remove_agent_collision_handlers(agent_id)
+        
+        # 2. 标记为已移除
         self.removed_agents.add(agent_id)
+        
+        # 3. ✅ 标记 shape 为 dead（防御性编程）
+        agent.shape.is_dead = True
 
     def _safe_perf(self, agent_id):
         out = dict(DEFAULT_PERF)
@@ -559,20 +578,11 @@ class WaterworldBase:
         return out
 
     def remove_agent_collision_handlers(self, agent_id):
-        agent = self.agents[agent_id]
-        collision_type = agent.shape.collision_type
-        handlers_to_remove = []
-        for handler in self.handlers:
-            if (hasattr(handler, 'type_a') and handler.type_a == collision_type) or \
-               (hasattr(handler, 'type_b') and handler.type_b == collision_type):
-                handlers_to_remove.append(handler)
-        for handler in handlers_to_remove:
-            try:
-                self.space.remove(handler)
-                self.handlers.remove(handler)
-            except:
-                pass
-
+        """
+        第三步优化：不需要做任何事
+        碰撞处理器是全局共享的，会自动忽略已从 space 移除的 shape
+        """
+        pass
     def is_predator(self, agent_id):
         return agent_id < self.n_predators
 
@@ -612,6 +622,7 @@ class WaterworldBase:
         self.poisons = []
         self.obstacles = []
 
+        # ==================== Agents 部分 ====================
         for i in range(self.num_agents):
             x, y = self._generate_coord(self.base_radius)
             algo = self.agent_algorithms[i] if self.agent_algorithms else "default"
@@ -620,68 +631,81 @@ class WaterworldBase:
                 agent = Predator(
                     x, y,
                     self.agent_max_accel,
-                    self.predator_speed,  # ← 修改这行（原来是 self.agent_speed）
-
+                    self.predator_speed,
                     radius=self.base_radius,
-                    collision_type=i + 1,
+                    collision_type=self.COLLTYPE_PREDATOR,  # ✅ 修改：使用统一类型
                     n_sensors=self.n_sensors,
                     sensor_range=self.sensor_range,
                     speed_features=self.speed_features,
-                    pixel_scale=self.pixel_scale,  # ← 新增：传递场景尺度
+                    pixel_scale=self.pixel_scale,
                     algorithm=algo,
                 )
             else:
                 agent = Prey(
                     x, y,
                     self.agent_max_accel,
-                    self.prey_speed,  # ← 修改这行（原来是 self.agent_speed）
+                    self.prey_speed,
                     radius=self.base_radius,
-                    collision_type=i + 1,
+                    collision_type=self.COLLTYPE_PREY,  # ✅ 修改：使用统一类型
                     n_sensors=self.n_sensors,
                     sensor_range=self.sensor_range,
                     speed_features=self.speed_features,
-                    pixel_scale=self.pixel_scale,  # ← 新增：传递场景尺度
+                    pixel_scale=self.pixel_scale,
                     algorithm=algo,
                 )
+            
+            # ✅ 新增：存储agent信息（用于回调中识别）
+            agent.shape.agent_id = i
+            agent.shape.agent_type = 'predator' if i < self.n_predators else 'prey'
+            agent.shape.is_dead = False
             
             self.agents.append(agent)
             agent.shape.health = self.initial_health
 
+        # ==================== Food 部分（已在第二步修改，保持不变）====================
         for i in range(self.n_evaders):
             x, y = self._generate_coord(0.5 * self.base_radius)
             vx, vy = self._generate_food_speed(self.evader_speed)
-            self.evaders.append(
-                Evaders(
-                    x, y, vx, vy,
-                    radius=0.5 * self.base_radius,
-                    collision_type=i + 1000,
-                    max_speed=self.evader_speed,
-                    is_static=self.static_food,
-                    pixel_scale=self.pixel_scale,  # ← 新增
-                )
+            evader = Evaders(
+                x, y, vx, vy,
+                radius=0.5 * self.base_radius,
+                collision_type=self.COLLTYPE_FOOD,  # ✅ 修改：使用统一类型
+                max_speed=self.evader_speed,
+                is_static=self.static_food,
+                pixel_scale=self.pixel_scale,
             )
-
+            
+            # 第二步已添加的索引存储
+            evader.shape.evader_idx = i
+            evader.shape.parent_evader = evader
+            
+            self.evaders.append(evader)
+        # ==================== Poison 部分（已在第二步修改，保持不变）====================
         for i in range(self.n_poisons):
             x, y = self._generate_coord(self.base_radius)
             vx, vy = self._generate_poison_speed(self.poison_speed)
-            self.poisons.append(
-                Poisons(
-                    x, y, vx, vy,
-                    radius=self.base_radius,
-                    collision_type=i + 2000,
-                    max_speed=self.poison_speed,
-                    is_static=self.static_poison,
-                    pixel_scale=self.pixel_scale,  # ← 新增
-                )
+            poison = Poisons(
+                x, y, vx, vy,
+                radius=self.base_radius,
+                collision_type=self.COLLTYPE_POISON,  # ✅ 修改：使用统一类型
+                max_speed=self.poison_speed,
+                is_static=self.static_poison,
+                pixel_scale=self.pixel_scale,
             )
-
+            
+            # 第二步已添加的索引存储
+            poison.shape.poison_idx = i
+            poison.shape.parent_poison = poison
+            
+            self.poisons.append(poison)
+        # ==================== Obstacles 部分 ====================
         for _ in range(self.n_obstacles):
             self.obstacles.append(
                 Obstacle(
                     self.pixel_scale / 2,
                     self.pixel_scale / 2,
                     radius=self.obstacle_radius,
-                    pixel_scale=self.pixel_scale,  # ← 新增
+                    pixel_scale=self.pixel_scale,
                 )
             )
 
@@ -712,10 +736,21 @@ class WaterworldBase:
         self.space = pymunk.Space()
         for i, agent in enumerate(self.agents):
             if i not in self.removed_agents:
-                 agent.add(self.space)
+                agent.add(self.space)
         for obj_list in [self.evaders, self.poisons, self.obstacles]:
             for obj in obj_list:
                 obj.add(self.space)
+        
+        # ==================== ✅ 第一步：物理优化 ====================
+        self.space.iterations = 6
+        self.space.collision_slop = 0.5
+        self.space.idle_speed_threshold = 2.0
+        self.space.sleep_time_threshold = 0.5
+        
+        cell_size = max(8, int(self.base_radius * 2))
+        count = max(100, (self.pixel_scale // cell_size) ** 2)
+        self.space.use_spatial_hash(cell_size, int(count))
+        # ==================== 物理优化结束 ====================
     def add_bounding_box(self):
         # 边界坐标：左(L)、下(B)、右(R)、上(T)
         L, B = 0, 0
@@ -756,25 +791,56 @@ class WaterworldBase:
                 obj.draw(self.screen, self.convert_coordinates)
 
     def add_handlers(self):
+        """
+        第三步优化：只注册8个碰撞处理器
+        原来：O(n_agents × n_evaders + n_agents × n_poisons + ...) ≈ 600个
+        现在：O(1) = 8个
+        """
         self.handlers = []
-        self.evader_handlers = {}
-        self.poison_handlers = {}
-
-        for idx, evader in enumerate(self.evaders):
-            self._register_evader_handlers(evader, idx)
-
-        for idx, poison in enumerate(self.poisons):
-            self._register_poison_handlers(poison, idx)
-
-        for i in range(len(self.agents)):
-            for j in range(i + 1, len(self.agents)):
-                handler = self.space.add_collision_handler(
-                    self.agents[i].shape.collision_type,
-                    self.agents[j].shape.collision_type,
-                )
-                handler.begin = self.agent_agent_begin_callback
-                self.handlers.append(handler)
-    
+        
+        # ==================== 1. Prey 吃 Food（支持 n_coop）====================
+        h1 = self.space.add_collision_handler(self.COLLTYPE_PREY, self.COLLTYPE_FOOD)
+        h1.begin = self.agent_evader_begin_callback
+        h1.separate = self.agent_evader_separate_callback
+        self.handlers.append(h1)
+        
+        # ==================== 2. Prey 碰 Poison ====================
+        h2 = self.space.add_collision_handler(self.COLLTYPE_PREY, self.COLLTYPE_POISON)
+        h2.begin = self.agent_poison_begin_callback
+        self.handlers.append(h2)
+        
+        # ==================== 3. Predator 捕获 Prey ====================
+        h3 = self.space.add_collision_handler(self.COLLTYPE_PREDATOR, self.COLLTYPE_PREY)
+        h3.begin = self.agent_agent_begin_callback
+        self.handlers.append(h3)
+        
+        # ==================== 4. Predator 穿过 Food（不碰撞）====================
+        h4 = self.space.add_collision_handler(self.COLLTYPE_PREDATOR, self.COLLTYPE_FOOD)
+        h4.begin = self.return_false_begin_callback
+        self.handlers.append(h4)
+        
+        # ==================== 5. Predator 穿过 Poison（不碰撞）====================
+        h5 = self.space.add_collision_handler(self.COLLTYPE_PREDATOR, self.COLLTYPE_POISON)
+        h5.begin = self.return_false_begin_callback
+        self.handlers.append(h5)
+        
+        # ==================== 6. Food 和 Poison 之间不碰撞 ====================
+        h6 = self.space.add_collision_handler(self.COLLTYPE_FOOD, self.COLLTYPE_POISON)
+        h6.begin = self.return_false_begin_callback
+        self.handlers.append(h6)
+        
+        # ==================== 7. Food 之间不碰撞 ====================
+        h7 = self.space.add_collision_handler(self.COLLTYPE_FOOD, self.COLLTYPE_FOOD)
+        h7.begin = self.return_false_begin_callback
+        self.handlers.append(h7)
+        
+        # ==================== 8. Poison 之间不碰撞 ====================
+        h8 = self.space.add_collision_handler(self.COLLTYPE_POISON, self.COLLTYPE_POISON)
+        h8.begin = self.return_false_begin_callback
+        self.handlers.append(h8)
+        
+        # ✅ 打印确认
+        # print(f"✅ 碰撞处理器优化：注册了 {len(self.handlers)} 个处理器（原来约600个）")
     def get_step_info(self, agent_id):
         if agent_id >= len(self.agents) or agent_id < 0:
             return {}
@@ -1011,152 +1077,230 @@ class WaterworldBase:
     def observe(self, agent_id):
         return np.array(self.last_obs[agent_id], dtype=np.float32)
 
+    def _batch_sensor_readings_for_objects(self, agent, object_positions, object_velocities,
+                                            object_radii, object_max_speed, object_types=None, object_ids=None):
+        """
+        第四步优化：批量计算一个agent对所有对象的传感器读数
+        
+        Args:
+            agent: Agent实例
+            object_positions: (N, 2) numpy数组 - N个对象的位置
+            object_velocities: (N, 2) numpy数组 - N个对象的速度
+            object_radii: (N,) numpy数组或标量 - 对象半径
+            object_max_speed: float - 对象最大速度
+            object_types: (N,) numpy数组（可选）- 对象类型
+            object_ids: (N,) numpy数组（可选）- 对象ID
+        
+        Returns:
+            如果提供了types和ids：(distances, velocities, types, ids)
+            否则：(distances, velocities)
+        """
+        # 如果没有对象，返回默认值
+        if len(object_positions) == 0:
+            defaults = (np.ones(self.n_sensors, dtype=np.float32), 
+                    np.zeros(self.n_sensors, dtype=np.float32))
+            if object_types is not None and object_ids is not None:
+                defaults += (np.full(self.n_sensors, -1.0, dtype=np.float32),
+                            np.full(self.n_sensors, -1.0, dtype=np.float32))
+            return defaults
+        
+        # 转换为numpy数组
+        obj_pos = np.asarray(object_positions, dtype=np.float32)  # (N, 2)
+        obj_vel = np.asarray(object_velocities, dtype=np.float32)  # (N, 2)
+        
+        # 处理半径
+        if np.isscalar(object_radii):
+            obj_rad = np.full(len(obj_pos), object_radii, dtype=np.float32)
+        else:
+            obj_rad = np.asarray(object_radii, dtype=np.float32)
+        
+        # Agent位置和速度
+        agent_pos = np.array([agent.body.position.x, agent.body.position.y], dtype=np.float32)
+        agent_vel = np.array([agent.body.velocity.x, agent.body.velocity.y], dtype=np.float32)
+        sensors = agent._sensors.astype(np.float32)
+        
+        # 向量化计算
+        rel_pos = obj_pos - agent_pos
+        rel_vel = obj_vel - agent_vel
+        dist_sq = np.sum(rel_pos**2, axis=1)
+        
+        sensor_dists = sensors @ rel_pos.T
+        sensor_vels = sensors @ rel_vel.T
+        sensor_vels = sensor_vels / (object_max_speed + agent.max_speed)
+        
+        # 有效性检查
+        wrong_dir = sensor_dists < 0
+        out_range = (sensor_dists - obj_rad[None, :]) > agent.sensor_range
+        no_intersect = (dist_sq[None, :] - sensor_dists**2) > (obj_rad[None, :]**2)
+        not_sensed = wrong_dir | out_range | no_intersect
+        
+        # 归一化距离
+        sensor_dists = np.clip(sensor_dists / agent.sensor_range, 0, 1)
+        sensor_dists[not_sensed] = 1.0
+        sensor_vels[not_sensed] = 0.0
+        
+        # ✅ 关键：选择最近的对象（同时记录索引）
+        min_idx = np.argmin(sensor_dists, axis=1)  # (n_sensors,)
+        min_dists = sensor_dists[np.arange(self.n_sensors), min_idx]
+        min_vels = sensor_vels[np.arange(self.n_sensors), min_idx]
+        
+        # ✅ 如果提供了类型和ID，一起返回
+        if object_types is not None and object_ids is not None:
+            obj_types = np.asarray(object_types, dtype=np.float32)
+            obj_ids = np.asarray(object_ids, dtype=np.float32)
+            
+            # 直接用min_idx索引
+            min_types = obj_types[min_idx]
+            min_ids = obj_ids[min_idx]
+            
+            # 未检测到的设为-1
+            min_types[min_dists >= 1.0] = -1.0
+            min_ids[min_dists >= 1.0] = -1.0
+            
+            return (min_dists.astype(np.float32), min_vels.astype(np.float32),
+                    min_types.astype(np.float32), min_ids.astype(np.float32))
+        
+        return min_dists.astype(np.float32), min_vels.astype(np.float32)
     def observe_list(self):
+        """
+        第四步优化：向量化观测计算
+        消除三层嵌套循环
+        """
         observe_list = []
-
+        
+        # ========== 预先收集所有对象数据（只遍历一次）==========
+        
+        # 障碍物
+        obstacle_positions = np.array([obs.body.position for obs in self.obstacles], dtype=np.float32) if self.obstacles else np.empty((0, 2), dtype=np.float32)
+        obstacle_velocities = np.array([obs.body.velocity for obs in self.obstacles], dtype=np.float32) if self.obstacles else np.empty((0, 2), dtype=np.float32)
+        obstacle_radii = np.array([obs.radius for obs in self.obstacles], dtype=np.float32) if self.obstacles else np.empty(0, dtype=np.float32)
+        
+        # 食物
+        evader_positions = np.array([e.body.position for e in self.evaders], dtype=np.float32)
+        evader_velocities = np.array([e.body.velocity for e in self.evaders], dtype=np.float32)
+        evader_radius = 0.5 * self.base_radius
+        
+        # 毒物
+        poison_positions = np.array([p.body.position for p in self.poisons], dtype=np.float32)
+        poison_velocities = np.array([p.body.velocity for p in self.poisons], dtype=np.float32)
+        poison_radius = self.base_radius
+        
+        # 其他agents
+        agent_positions = np.array([a.body.position for a in self.agents], dtype=np.float32)
+        agent_velocities = np.array([a.body.velocity for a in self.agents], dtype=np.float32)
+        agent_radii = np.full(len(self.agents), self.base_radius, dtype=np.float32)
+        
+        # ========== 为每个agent计算观测 ==========
+        
         for i, agent in enumerate(self.agents):
-            obstacle_distances = []
-            evader_distances = []
-            evader_velocities = []
-            poison_distances = []
-            poison_velocities = []
-            _agent_distances = []
-            _agent_velocities = []
-            _agent_types = []
-            _agent_ids = []
-
-            for obstacle in self.obstacles:
-                obstacle_distance, _ = agent.get_sensor_reading(
-                    obstacle.body.position, obstacle.radius, obstacle.body.velocity, 0.0
-                )
-                obstacle_distances.append(obstacle_distance)
-
-            obstacle_sensor_vals = self.get_sensor_readings(
-                obstacle_distances, agent.sensor_range
-            )
-
+            
+            # --- 障碍物 ---
+            if len(obstacle_positions) > 0:
+                obstacle_sensor_vals = self._batch_sensor_readings_for_objects(
+                    agent, obstacle_positions, obstacle_velocities,
+                    obstacle_radii, 0.0
+                )[0]  # 只要距离，不要速度
+            else:
+                obstacle_sensor_vals = np.ones(self.n_sensors, dtype=np.float32)
+            
+            # --- 边界 ---
             barrier_distances = agent.get_sensor_barrier_readings()
-
-            for evader in self.evaders:
-                evader_distance, evader_velocity = agent.get_sensor_reading(
-                    evader.body.position,
-                    evader.radius,
-                    evader.body.velocity,
-                    self.evader_speed,
-                )
-                evader_distances.append(evader_distance)
-                evader_velocities.append(evader_velocity)
-
-            (
-                evader_sensor_distance_vals,
-                evader_sensor_velocity_vals,
-            ) = self.get_sensor_readings(
-                evader_distances,
-                agent.sensor_range,
-                velocites=evader_velocities,
+            
+            # --- 食物 ---
+            evader_sensor_distance_vals, evader_sensor_velocity_vals = self._batch_sensor_readings_for_objects(
+                agent, evader_positions, evader_velocities,
+                evader_radius, self.evader_speed
             )
-
-            for poison in self.poisons:
-                poison_distance, poison_velocity = agent.get_sensor_reading(
-                    poison.body.position,
-                    poison.radius,
-                    poison.body.velocity,
-                    self.poison_speed,
-                )
-                poison_distances.append(poison_distance)
-                poison_velocities.append(poison_velocity)
-
-            (
-                poison_sensor_distance_vals,
-                poison_sensor_velocity_vals,
-            ) = self.get_sensor_readings(
-                poison_distances,
-                agent.sensor_range,
-                velocites=poison_velocities,
+            
+            # --- 毒物 ---
+            poison_sensor_distance_vals, poison_sensor_velocity_vals = self._batch_sensor_readings_for_objects(
+                agent, poison_positions, poison_velocities,
+                poison_radius, self.poison_speed
             )
-
+            
+            # --- 其他agents（排除自己）---
+            # --- 其他agents（排除自己和死亡的）---
+            # --- 其他agents（排除自己和死亡的）---
             if self.num_agents > 1:
-                for j, _agent in enumerate(self.agents):
-                    if i == j:
-                        continue
-
-                    _agent_distance, _agent_velocity, _agent_type, _agent_id = agent.get_sensor_reading(
-                        _agent.body.position,
-                        _agent.radius,
-                        _agent.body.velocity,
-                        self.agent_speed,
-                        object_type=0 if j < self.n_predators else 1,
-                        object_id=j / self.num_agents
+                # ✅ 过滤掉自己和死亡的agent
+                other_mask = np.ones(self.num_agents, dtype=bool)
+                other_mask[i] = False
+                for dead_id in self.dead_agents.union(self.removed_agents):
+                    if 0 <= dead_id < self.num_agents:
+                        other_mask[dead_id] = False
+                
+                other_indices = np.where(other_mask)[0]
+                
+                if len(other_indices) > 0:
+                    other_positions = agent_positions[other_mask]
+                    other_velocities = agent_velocities[other_mask]
+                    other_radii = agent_radii[other_mask]
+                    
+                    # ✅ 构建类型和ID
+                    other_types = np.array([0.0 if j < self.n_predators else 1.0 
+                                        for j in other_indices], dtype=np.float32)
+                    other_ids = np.array([j / self.num_agents 
+                                        for j in other_indices], dtype=np.float32)
+                    
+                    # ✅ 批量计算（包括类型和ID）
+                    results = self._batch_sensor_readings_for_objects(
+                        agent, other_positions, other_velocities,
+                        other_radii, self.agent_speed,
+                        object_types=other_types,
+                        object_ids=other_ids
                     )
-                    _agent_distances.append(_agent_distance)
-                    _agent_velocities.append(_agent_velocity)
-                    _agent_types.append(_agent_type)
-                    _agent_ids.append(_agent_id)
-
-                (
+                    
+                    _agent_sensor_distance_vals = results[0]
+                    _agent_sensor_velocity_vals = results[1]
+                    _agent_sensor_type_vals = results[2]
+                    _agent_sensor_id_vals = results[3]
+                else:
+                    # 没有其他存活的agent
+                    _agent_sensor_distance_vals = np.ones(self.n_sensors, dtype=np.float32)
+                    _agent_sensor_velocity_vals = np.zeros(self.n_sensors, dtype=np.float32)
+                    _agent_sensor_type_vals = np.full(self.n_sensors, -1.0, dtype=np.float32)
+                    _agent_sensor_id_vals = np.full(self.n_sensors, -1.0, dtype=np.float32)
+            else:
+                _agent_sensor_distance_vals = np.ones(self.n_sensors, dtype=np.float32)
+                _agent_sensor_velocity_vals = np.zeros(self.n_sensors, dtype=np.float32)
+                _agent_sensor_type_vals = np.full(self.n_sensors, -1.0, dtype=np.float32)
+                _agent_sensor_id_vals = np.full(self.n_sensors, -1.0, dtype=np.float32)
+            # --- 接触指示器 ---
+            food_obs = 1 if agent.shape.food_touched_indicator >= 1 else 0
+            poison_obs = 1 if agent.shape.poison_indicator >= 1 else 0
+            
+            # --- 拼接观测 ---
+            if self.speed_features:
+                agent_observation = np.concatenate([
+                    obstacle_sensor_vals,
+                    barrier_distances,
+                    evader_sensor_distance_vals,
+                    evader_sensor_velocity_vals,
+                    poison_sensor_distance_vals,
+                    poison_sensor_velocity_vals,
                     _agent_sensor_distance_vals,
                     _agent_sensor_velocity_vals,
                     _agent_sensor_type_vals,
                     _agent_sensor_id_vals,
-                ) = self.get_sensor_readings(
-                    _agent_distances,
-                    agent.sensor_range,
-                    velocites=_agent_velocities,
-                    types=_agent_types,
-                    ids=_agent_ids,
-                )
+                    np.array([food_obs], dtype=np.float32),
+                    np.array([poison_obs], dtype=np.float32),
+                ])
             else:
-                _agent_sensor_distance_vals = np.zeros(self.n_sensors)
-                _agent_sensor_velocity_vals = np.zeros(self.n_sensors)
-                _agent_sensor_type_vals = np.full(self.n_sensors, -1.0)
-                _agent_sensor_id_vals = np.full(self.n_sensors, -1.0)
-
-            if agent.shape.food_touched_indicator >= 1:
-                food_obs = 1
-            else:
-                food_obs = 0
-
-            if agent.shape.poison_indicator >= 1:
-                poison_obs = 1
-            else:
-                poison_obs = 0
-
-            if self.speed_features:
-                agent_observation = np.concatenate(
-                    [
-                        obstacle_sensor_vals,
-                        barrier_distances,
-                        evader_sensor_distance_vals,
-                        evader_sensor_velocity_vals,
-                        poison_sensor_distance_vals,
-                        poison_sensor_velocity_vals,
-                        _agent_sensor_distance_vals,
-                        _agent_sensor_velocity_vals,
-                        _agent_sensor_type_vals,
-                        _agent_sensor_id_vals,
-                        np.array([food_obs]),
-                        np.array([poison_obs]),
-                    ]
-                )
-            else:
-                agent_observation = np.concatenate(
-                    [
-                        obstacle_sensor_vals,
-                        barrier_distances,
-                        evader_sensor_distance_vals,
-                        poison_sensor_distance_vals,
-                        _agent_sensor_distance_vals,
-                        _agent_sensor_type_vals,
-                        _agent_sensor_id_vals,
-                        np.array([food_obs]),
-                        np.array([poison_obs]),
-                    ]
-                )
-
+                agent_observation = np.concatenate([
+                    obstacle_sensor_vals,
+                    barrier_distances,
+                    evader_sensor_distance_vals,
+                    poison_sensor_distance_vals,
+                    _agent_sensor_distance_vals,
+                    _agent_sensor_type_vals,
+                    _agent_sensor_id_vals,
+                    np.array([food_obs], dtype=np.float32),
+                    np.array([poison_obs], dtype=np.float32),
+                ])
+            
             observe_list.append(agent_observation)
-
+        
         return observe_list
-
     def get_sensor_readings(self, positions, sensor_range, velocites=None, types=None, ids=None):
         distance_vals = np.concatenate(positions, axis=1)
         min_idx = np.argmin(distance_vals, axis=1)
@@ -1176,154 +1320,195 @@ class WaterworldBase:
 
         return sensor_distance_vals
 
-    def _clear_object_handlers(self, obj_type, obj_id):
-        if obj_type == 'evader':
-            handlers = self.evader_handlers.get(obj_id, [])
-        elif obj_type == 'poison':
-            handlers = self.poison_handlers.get(obj_id, [])
-        else:
-            return
+    # def _clear_object_handlers(self, obj_type, obj_id):
+    #     if obj_type == 'evader':
+    #         handlers = self.evader_handlers.get(obj_id, [])
+    #     elif obj_type == 'poison':
+    #         handlers = self.poison_handlers.get(obj_id, [])
+    #     else:
+    #         return
         
-        for handler in handlers:
-            try:
-                if handler in self.handlers:
-                    self.handlers.remove(handler)
-            except:
-                pass
+    #     for handler in handlers:
+    #         try:
+    #             if handler in self.handlers:
+    #                 self.handlers.remove(handler)
+    #         except:
+    #             pass
         
-        if obj_type == 'evader':
-            self.evader_handlers[obj_id] = []
-        elif obj_type == 'poison':
-            self.poison_handlers[obj_id] = []
+    #     if obj_type == 'evader':
+    #         self.evader_handlers[obj_id] = []
+    #     elif obj_type == 'poison':
+    #         self.poison_handlers[obj_id] = []
 
-    def _register_evader_handlers(self, evader, evader_idx):
-        """为食物注册碰撞处理器"""
-        handlers_for_this_evader = []
+    # def _register_evader_handlers(self, evader, evader_idx):
+    #     """为食物注册碰撞处理器"""
+    #     handlers_for_this_evader = []
         
-        # 为所有存活的 Agent 注册处理器
-        for i, agent in enumerate(self.agents):
-            if i not in self.removed_agents:
-                handler = self.space.add_collision_handler(
-                    agent.shape.collision_type, 
-                    evader.shape.collision_type
-                )
+    #     # 为所有存活的 Agent 注册处理器
+    #     for i, agent in enumerate(self.agents):
+    #         if i not in self.removed_agents:
+    #             handler = self.space.add_collision_handler(
+    #                 agent.shape.collision_type, 
+    #                 evader.shape.collision_type
+    #             )
                 
-                if self.is_prey(i):
-                    # Prey 可以吃食物
-                    handler.begin = self.agent_evader_begin_callback
-                    handler.separate = self.agent_evader_separate_callback
-                else:
-                    # Predator 穿过食物（不发生物理碰撞）
-                    handler.begin = self.return_false_begin_callback
+    #             if self.is_prey(i):
+    #                 # Prey 可以吃食物
+    #                 handler.begin = self.agent_evader_begin_callback
+    #                 handler.separate = self.agent_evader_separate_callback
+    #             else:
+    #                 # Predator 穿过食物（不发生物理碰撞）
+    #                 handler.begin = self.return_false_begin_callback
                 
-                self.handlers.append(handler)
-                handlers_for_this_evader.append(handler)
+    #             self.handlers.append(handler)
+    #             handlers_for_this_evader.append(handler)
         
-        # 食物与毒物之间不碰撞
-        for poison in self.poisons:
-            handler = self.space.add_collision_handler(
-                poison.shape.collision_type, 
-                evader.shape.collision_type
-            )
-            handler.begin = self.return_false_begin_callback
-            self.handlers.append(handler)
-            handlers_for_this_evader.append(handler)
+    #     # 食物与毒物之间不碰撞
+    #     for poison in self.poisons:
+    #         handler = self.space.add_collision_handler(
+    #             poison.shape.collision_type, 
+    #             evader.shape.collision_type
+    #         )
+    #         handler.begin = self.return_false_begin_callback
+    #         self.handlers.append(handler)
+    #         handlers_for_this_evader.append(handler)
         
-        # 食物之间不碰撞
-        for other_evader in self.evaders:
-            if other_evader.shape != evader.shape:
-                handler = self.space.add_collision_handler(
-                    evader.shape.collision_type,
-                    other_evader.shape.collision_type
-                )
-                handler.begin = self.return_false_begin_callback
-                self.handlers.append(handler)
-                handlers_for_this_evader.append(handler)
+    #     # 食物之间不碰撞
+    #     for other_evader in self.evaders:
+    #         if other_evader.shape != evader.shape:
+    #             handler = self.space.add_collision_handler(
+    #                 evader.shape.collision_type,
+    #                 other_evader.shape.collision_type
+    #             )
+    #             handler.begin = self.return_false_begin_callback
+    #             self.handlers.append(handler)
+    #             handlers_for_this_evader.append(handler)
         
-        self.evader_handlers[evader_idx] = handlers_for_this_evader
+    #     self.evader_handlers[evader_idx] = handlers_for_this_evader
    
-    def _register_poison_handlers(self, poison, poison_idx):
-        """为毒物注册碰撞处理器"""
-        handlers_for_this_poison = []
+    # def _register_poison_handlers(self, poison, poison_idx):
+    #     """为毒物注册碰撞处理器"""
+    #     handlers_for_this_poison = []
         
-        # 为所有存活的 Agent 注册处理器
-        for i, agent in enumerate(self.agents):
-            if i not in self.removed_agents:
-                handler = self.space.add_collision_handler(
-                    agent.shape.collision_type,
-                    poison.shape.collision_type
-                )
+    #     # 为所有存活的 Agent 注册处理器
+    #     for i, agent in enumerate(self.agents):
+    #         if i not in self.removed_agents:
+    #             handler = self.space.add_collision_handler(
+    #                 agent.shape.collision_type,
+    #                 poison.shape.collision_type
+    #             )
                 
-                if self.is_prey(i):
-                    # Prey 会被毒物影响
-                    handler.begin = self.agent_poison_begin_callback
-                else:
-                    # Predator 穿过毒物（不发生物理碰撞）
-                    handler.begin = self.return_false_begin_callback
+    #             if self.is_prey(i):
+    #                 # Prey 会被毒物影响
+    #                 handler.begin = self.agent_poison_begin_callback
+    #             else:
+    #                 # Predator 穿过毒物（不发生物理碰撞）
+    #                 handler.begin = self.return_false_begin_callback
                 
-                self.handlers.append(handler)
-                handlers_for_this_poison.append(handler)
+    #             self.handlers.append(handler)
+    #             handlers_for_this_poison.append(handler)
         
-        # 毒物之间不碰撞
-        for other_poison in self.poisons:
-            if other_poison.shape != poison.shape:
-                handler = self.space.add_collision_handler(
-                    poison.shape.collision_type,
-                    other_poison.shape.collision_type
-                )
-                handler.begin = self.return_false_begin_callback
-                self.handlers.append(handler)
-                handlers_for_this_poison.append(handler)
+    #     # 毒物之间不碰撞
+    #     for other_poison in self.poisons:
+    #         if other_poison.shape != poison.shape:
+    #             handler = self.space.add_collision_handler(
+    #                 poison.shape.collision_type,
+    #                 other_poison.shape.collision_type
+    #             )
+    #             handler.begin = self.return_false_begin_callback
+    #             self.handlers.append(handler)
+    #             handlers_for_this_poison.append(handler)
         
-        self.poison_handlers[poison_idx] = handlers_for_this_poison   
+    #     self.poison_handlers[poison_idx] = handlers_for_this_poison   
    
-    def _rebuild_evader(self, evader_shape):
-        evader = evader_shape.parent_evader
-        evader_idx = evader_shape.collision_type - 1000
-        if evader_idx < 0 or evader_idx >= len(self.evaders):
-            return
-        self._clear_object_handlers('evader', evader_idx)
-        x, y = self._generate_coord(evader.radius)
-        vx, vy = self._generate_food_speed(evader.shape.max_speed)
-        evader.rebuild_in_place(self.space, x, y, vx, vy)
-        self._register_evader_handlers(evader, evader_idx)
+    # def _rebuild_evader(self, evader_shape):
+    #     evader = evader_shape.parent_evader
+    #     evader_idx = evader_shape.collision_type - 1000
+    #     if evader_idx < 0 or evader_idx >= len(self.evaders):
+    #         return
+    #     self._clear_object_handlers('evader', evader_idx)
+    #     x, y = self._generate_coord(evader.radius)
+    #     vx, vy = self._generate_food_speed(evader.shape.max_speed)
+    #     evader.rebuild_in_place(self.space, x, y, vx, vy)
+    #     self._register_evader_handlers(evader, evader_idx)
 
-    def _rebuild_poison(self, poison_shape):
-        poison = poison_shape.parent_poison
-        poison_idx = poison_shape.collision_type - 2000
-        if poison_idx < 0 or poison_idx >= len(self.poisons):
-            return
-        self._clear_object_handlers('poison', poison_idx)
-        x, y = self._generate_coord(poison.radius)
-        vx, vy = self._generate_poison_speed(poison.shape.max_speed)
-        poison.rebuild_in_place(self.space, x, y, vx, vy)
-        self._register_poison_handlers(poison, poison_idx)
+    # def _rebuild_poison(self, poison_shape):
+    #     poison = poison_shape.parent_poison
+    #     poison_idx = poison_shape.collision_type - 2000
+    #     if poison_idx < 0 or poison_idx >= len(self.poisons):
+    #         return
+    #     self._clear_object_handlers('poison', poison_idx)
+    #     x, y = self._generate_coord(poison.radius)
+    #     vx, vy = self._generate_poison_speed(poison.shape.max_speed)
+    #     poison.rebuild_in_place(self.space, x, y, vx, vy)
+    #     self._register_poison_handlers(poison, poison_idx)
 
     def _process_rebuild_queues(self):
+        """
+        第二步优化：传送重生（避免重建body/shape）
+        关键：必须正确更新空间索引，否则重生后吃不到
+        """
+        has_static_food = False
+        has_static_poison = False
+        
+        # ==================== Food 传送 ====================
         for evader_idx in list(self.evaders_to_rebuild):
             if 0 <= evader_idx < len(self.evaders):
                 evader = self.evaders[evader_idx]
-                if evader.body in self.space.bodies:
-                    self._clear_object_handlers('evader', evader_idx)
-                    x, y = self._generate_coord(evader.radius)
-                    vx, vy = self._generate_food_speed(evader.shape.max_speed)
-                    evader.rebuild_in_place(self.space, x, y, vx, vy)
-                    evader.shape.counter = 0
-                    self._register_evader_handlers(evader, evader_idx)
+                
+                # 1. 生成新位置和速度
+                x, y = self._generate_coord(evader.radius)
+                vx, vy = self._generate_food_speed(evader.shape.max_speed)
+                
+                # 2. 直接传送（不重建body/shape）
+                evader.body.position = (x, y)
+                evader.body.velocity = (vx, vy)
+                
+                # 3. ✅ 关键：重置counter（否则n_coop机制失效）
+                evader.shape.counter = 0
+                
+                # 4. ✅ 关键：更新空间索引（否则碰撞检测失效）
+                if evader.is_static:
+                    # 静态体：标记需要reindex，稍后统一处理
+                    has_static_food = True
+                else:
+                    # 动态体：立即reindex + 唤醒
+                    self.space.reindex_shapes_for_body(evader.body)
+                    evader.body.activate()  # 防止睡眠
+                
+                # 5. ✅ 关键：强制更新边界框缓存（否则碰撞检测失效）
+                evader.shape.cache_bb()
         
+        # ==================== Poison 传送 ====================
         for poison_idx in list(self.poisons_to_rebuild):
             if 0 <= poison_idx < len(self.poisons):
                 poison = self.poisons[poison_idx]
-                if poison.body in self.space.bodies:
-                    self._clear_object_handlers('poison', poison_idx)
-                    x, y = self._generate_coord(poison.radius)
-                    vx, vy = self._generate_poison_speed(poison.shape.max_speed)
-                    poison.rebuild_in_place(self.space, x, y, vx, vy)
-                    self._register_poison_handlers(poison, poison_idx)
+                
+                # 1. 生成新位置和速度
+                x, y = self._generate_coord(poison.radius)
+                vx, vy = self._generate_poison_speed(poison.shape.max_speed)
+                
+                # 2. 直接传送
+                poison.body.position = (x, y)
+                poison.body.velocity = (vx, vy)
+                
+                # 3. 更新空间索引
+                if poison.is_static:
+                    has_static_poison = True
+                else:
+                    self.space.reindex_shapes_for_body(poison.body)
+                    poison.body.activate()
+                
+                # 4. 强制更新边界框缓存
+                poison.shape.cache_bb()
         
+        # ==================== ✅ 关键：统一reindex所有静态体 ====================
+        if has_static_food or has_static_poison:
+            self.space.reindex_static()
+        
+        # 清空队列
         self.evaders_to_rebuild.clear()
         self.poisons_to_rebuild.clear()
-
     def agent_evader_begin_callback(self, arbiter, space, data):
         agent_shape, evader_shape = arbiter.shapes
         agent_id = agent_shape.collision_type - 1
@@ -1352,65 +1537,50 @@ class WaterworldBase:
 
     def agent_evader_separate_callback(self, arbiter, space, data):
         agent_shape, evader_shape = arbiter.shapes
-        agent_id = agent_shape.collision_type - 1
-
-        # print(f"\n{'='*60}")
-        # print(f"⬅️ [Frame {self.frames}] COLLISION END: Agent {agent_id}")
-        # print(f"   counter BEFORE: {evader_shape.counter}, n_coop: {self.n_coop}")
-
+        
+        # ✅ 使用存储的索引（而非 collision_type 计算）
+        evader_idx = evader_shape.evader_idx
+        
         if evader_shape.counter < self.n_coop:
             evader_shape.counter -= 1
-            # print(f"   ⬇️ Agent left food (counter now: {evader_shape.counter})")
         else:
-            evader_idx = evader_shape.collision_type - 1000
             self.evaders_to_rebuild.add(evader_idx)
             evader_shape.counter = 0
-            # print(f"   🎉 Food CONSUMED! Resetting counter, rebuilding evader {evader_idx}")
-
-        agent_shape.food_touched_indicator -= 1
-        # print(f"   food_touched_indicator now: {agent_shape.food_touched_indicator}")
-        # print(f"{'='*60}\n")
         
+        agent_shape.food_touched_indicator -= 1
         return False
 
     def agent_poison_begin_callback(self, arbiter, space, data):
         agent_shape, poison_shape = arbiter.shapes
-        agent_id = agent_shape.collision_type - 1
-
-        # print(f"\n{'='*60}")
-        # print(f"☠️ [Frame {self.frames}] POISON COLLISION: Agent {agent_id}")
-        # print(f"   poison_indicator BEFORE: {agent_shape.poison_indicator}")
+        
+        # ✅ 使用存储的索引
+        poison_idx = poison_shape.poison_idx
         
         agent_shape.poison_indicator += 1
-        
-        # print(f"   poison_indicator AFTER: {agent_shape.poison_indicator}")
-
-        poison_idx = poison_shape.collision_type - 2000
         self.poisons_to_rebuild.add(poison_idx)
-        # print(f"   Rebuilding poison {poison_idx}")
-        # print(f"{'='*60}\n")
-
+        
         return False
 
     def agent_agent_begin_callback(self, arbiter, space, data):
+        """
+        Predator 捕获 Prey 的回调
+        现在使用存储的 agent_type，而不是通过 collision_type 计算
+        """
         agent_shape1, agent_shape2 = arbiter.shapes
         
-        agent1_id = agent_shape1.collision_type - 1
-        agent2_id = agent_shape2.collision_type - 1
+        # ✅ 防御：跳过已死亡的 agent（防止重复触发）
+        if agent_shape1.is_dead or agent_shape2.is_dead:
+            return False
         
-        agent1_is_predator = self.is_predator(agent1_id)
-        agent2_is_predator = self.is_predator(agent2_id)
-        
-        if agent1_is_predator and not agent2_is_predator:
+        # ✅ 使用存储的类型（而不是通过 collision_type 计算）
+        if agent_shape1.agent_type == 'predator' and agent_shape2.agent_type == 'prey':
             agent_shape1.predator_catch_indicator = 1
             agent_shape2.prey_caught_indicator = 1
-            
-        elif not agent1_is_predator and agent2_is_predator:
+        elif agent_shape1.agent_type == 'prey' and agent_shape2.agent_type == 'predator':
             agent_shape1.prey_caught_indicator = 1
             agent_shape2.predator_catch_indicator = 1
         
         return False
-
     def return_false_begin_callback(self, arbiter, space, data):
         return False
 

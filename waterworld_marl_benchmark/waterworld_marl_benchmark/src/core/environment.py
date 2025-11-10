@@ -1,7 +1,7 @@
 """
 环境创建与管理 - 使用 SuperSuit 方案
 """
-
+from stable_baselines3.common.vec_env import VecMonitor
 from typing import Dict, Any, Optional, List
 from pettingzoo.sisl import waterworld_v4
 import gymnasium as gym
@@ -284,5 +284,6 @@ def create_training_env(
         train_agent_indices=[train_agent_idx],
         opponent_policies=opponent_policies
     )
-    
+    # ✅ 添加这一行！
+    env = VecMonitor(env)  # ← 这会自动记录 episode_return    
     return env

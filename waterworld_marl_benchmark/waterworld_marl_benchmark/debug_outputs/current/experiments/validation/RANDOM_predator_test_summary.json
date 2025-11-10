@@ -1,0 +1,28 @@
+{
+  "experiment_name": "test_random_tb_20251016_064536",
+  "stage_name": "validation",
+  "train_side": "predator",
+  "train_algo": "RANDOM",
+  "version": "test",
+  "generation": 0,
+  "run_mode": "debug",
+  "opponent": "RANDOM_prey",
+  "training_config": {
+    "total_timesteps": 5000,
+    "n_envs": 1,
+    "eval_freq": -1,
+    "checkpoint_freq": -1,
+    "n_eval_episodes": 3,
+    "save_checkpoints": false,
+    "save_final_model": false,
+    "tensorboard_enabled": true,
+    "verbose": 2,
+    "deterministic_eval": true,
+    "show_progress": true,
+    "check_freeze": false
+  },
+  "training_time_seconds": 39.97917723655701,
+  "final_model_path": null,
+  "notes": "",
+  "saved_at": "2025-10-16T06:46:16.289046"
+}

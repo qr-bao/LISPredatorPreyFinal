@@ -1,0 +1,84 @@
+config:
+  algo_config:
+    algorithm:
+      class: custom
+      name: RANDOM
+    device: cpu
+    hyperparameters: {}
+    seed: null
+  device: auto
+  env_config:
+    action_space:
+      dtype: float32
+      high: 1.0
+      low: -1.0
+      shape:
+      - 2
+      type: Box
+    environment:
+      evader_speed: 0.01
+      local_ratio: 0.5
+      max_cycles: 500
+      n_evaders: 90
+      n_obstacles: 2
+      n_poisons: 10
+      n_predators: 5
+      n_preys: 10
+      name: waterworld_v4
+      obstacle_coord:
+      - - 0.2
+        - 0.2
+      - - 0.8
+        - 0.2
+      poison_speed: 0.01
+      predator_speed: 0.06
+      prey_speed: 0.001
+      render_mode: null
+      sensor_range: 0.8
+      static_food: true
+      static_poison: true
+      thrust_penalty: 0.0
+    observation_space:
+      dtype: float32
+      shape:
+      - 212
+      type: Box
+  experiment_name: test_random_tb_20251016_064536
+  generation: 0
+  mode_config:
+    checkpoint_freq: -1
+    eval_freq: -1
+    log_level: DEBUG
+    n_envs: 1
+    n_eval_episodes: 3
+    save_checkpoints: false
+    save_final_model: false
+    tensorboard_enabled: true
+    total_timesteps: 1000
+    verbose: 2
+  notes: ''
+  opponent_config:
+    algorithm: RANDOM
+    freeze: true
+    side: prey
+    type: algorithm
+  run_mode: debug
+  seed: null
+  stage_name: validation
+  train_algo: RANDOM
+  train_side: predator
+  training_config:
+    check_freeze: false
+    checkpoint_freq: -1
+    deterministic_eval: true
+    eval_freq: -1
+    n_envs: 1
+    n_eval_episodes: 3
+    save_checkpoints: false
+    save_final_model: false
+    show_progress: true
+    tensorboard_enabled: true
+    total_timesteps: 5000
+    verbose: 2
+  version: test
+timestamp: '2025-10-16T06:45:36.294128'

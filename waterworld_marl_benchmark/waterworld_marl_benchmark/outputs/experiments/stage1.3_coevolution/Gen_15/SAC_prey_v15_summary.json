@@ -5,14 +5,14 @@
   "train_algo": "SAC",
   "version": "v15",
   "generation": 15,
-  "run_mode": "test",
+  "run_mode": "prod",
   "opponent": "MIX_predator_pool_v1",
   "training_config": {
-    "total_timesteps": 500,
-    "n_envs": 4,
-    "eval_freq": 500,
-    "checkpoint_freq": 500,
-    "n_eval_episodes": 2,
+    "total_timesteps": 1000000,
+    "n_envs": 8,
+    "eval_freq": 100000,
+    "checkpoint_freq": 100000,
+    "n_eval_episodes": 20,
     "save_checkpoints": true,
     "save_final_model": true,
     "tensorboard_enabled": true,
@@ -21,8 +21,8 @@
     "show_progress": true,
     "check_freeze": false
   },
-  "training_time_seconds": 77.55903649330139,
-  "final_model_path": "outputs/saved_models/stage1.3_coevolution/Gen_15/SAC_prey_v15_vs_MIX_predator_pool_v1_20251014_010609.zip",
+  "training_time_seconds": 18563.71991634369,
+  "final_model_path": "outputs/saved_models/stage1.3_coevolution/Gen_15/SAC_prey_v15_vs_MIX_predator_pool_v1_20251023_171624.zip",
   "notes": "",
-  "saved_at": "2025-10-14T01:06:09.105138"
+  "saved_at": "2025-10-23T17:16:24.566833"
 }

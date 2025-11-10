@@ -17,16 +17,18 @@ class PathManager:
         初始化路径管理器
         
         Args:
-            run_mode: 运行模式 (debug/dryrun/prod)
+            run_mode: 运行模式 (debug/test/dryrun/prod)
             experiment_name: 实验名称
         """
         self.run_mode = run_mode
         self.experiment_name = experiment_name
         self.timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         
-        # 根据模式设置基础目录
+        # ✅ 根据模式设置基础目录
         if run_mode == "debug":
             self.base_dir = Path("debug_outputs/current")
+        elif run_mode == "test":  # ← 新增！
+            self.base_dir = Path("test_outputs")
         elif run_mode == "dryrun":
             self.base_dir = Path(f"dryrun_outputs/run_{self.timestamp}")
         else:  # prod

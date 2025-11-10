@@ -1,0 +1,118 @@
+{
+  "timestamp": "2025-10-16T05:18:19.502845",
+  "config": {
+    "run_mode": "debug",
+    "train_side": "predator",
+    "train_algo": "PPO",
+    "opponent_config": {
+      "type": "algorithm",
+      "side": "prey",
+      "algorithm": "RANDOM",
+      "freeze": true
+    },
+    "experiment_name": "test_ppo",
+    "stage_name": "test_comparison",
+    "generation": 0,
+    "version": "v1",
+    "device": "cpu",
+    "seed": null,
+    "notes": "",
+    "env_config": {
+      "environment": {
+        "name": "waterworld_v4",
+        "n_predators": 3,
+        "n_preys": 3,
+        "n_evaders": 90,
+        "n_poisons": 10,
+        "n_obstacles": 2,
+        "obstacle_coord": [
+          [
+            0.2,
+            0.2
+          ],
+          [
+            0.8,
+            0.2
+          ]
+        ],
+        "predator_speed": 0.2,
+        "prey_speed": 0.2,
+        "evader_speed": 0.1,
+        "poison_speed": 0.1,
+        "sensor_range": 0.3,
+        "thrust_penalty": -0.1,
+        "local_ratio": 1.0,
+        "max_cycles": 500,
+        "static_food": true,
+        "static_poison": true,
+        "render_mode": null
+      },
+      "observation_space": {
+        "type": "Box",
+        "shape": [
+          212
+        ],
+        "dtype": "float32"
+      },
+      "action_space": {
+        "type": "Box",
+        "shape": [
+          2
+        ],
+        "low": -1.0,
+        "high": 1.0,
+        "dtype": "float32"
+      }
+    },
+    "algo_config": {
+      "algorithm": {
+        "name": "PPO",
+        "class": "stable_baselines3.PPO"
+      },
+      "hyperparameters": {
+        "learning_rate": 0.0003,
+        "policy": "MlpPolicy",
+        "n_steps": 2048,
+        "batch_size": 64,
+        "n_epochs": 10,
+        "gamma": 0.99,
+        "gae_lambda": 0.95,
+        "clip_range": 0.2,
+        "ent_coef": 0.01,
+        "vf_coef": 0.5,
+        "max_grad_norm": 0.5,
+        "normalize_advantage": true,
+        "target_kl": null,
+        "clip_range_vf": null
+      },
+      "device": "auto",
+      "seed": null
+    },
+    "training_config": {
+      "total_timesteps": 1000,
+      "n_envs": 1,
+      "eval_freq": -1,
+      "checkpoint_freq": -1,
+      "n_eval_episodes": 3,
+      "save_checkpoints": false,
+      "save_final_model": false,
+      "tensorboard_enabled": true,
+      "verbose": 2,
+      "deterministic_eval": true,
+      "show_progress": true,
+      "check_freeze": false
+    },
+    "mode_config": {
+      "total_timesteps": 1000,
+      "n_envs": 1,
+      "n_eval_episodes": 3,
+      "save_checkpoints": false,
+      "save_final_model": false,
+      "checkpoint_freq": -1,
+      "eval_freq": -1,
+      "tensorboard_enabled": true,
+      "log_level": "DEBUG",
+      "verbose": 2
+    }
+  }
+}

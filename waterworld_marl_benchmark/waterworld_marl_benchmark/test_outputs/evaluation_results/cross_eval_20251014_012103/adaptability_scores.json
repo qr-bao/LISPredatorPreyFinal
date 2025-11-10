@@ -1,0 +1,118 @@
+{
+  "scores": {
+    "PPO": {
+      "algorithm": "PPO",
+      "in_dist_performance": 0.35,
+      "ood_avg_performance": 0.44333333333333336,
+      "ood_std": 0.19690663326110225,
+      "adaptability_score": 1.2666630476293879,
+      "performance_drop": -0.09333333333333338,
+      "ood_performances": [
+        0.22999999999999998,
+        0.395,
+        0.705
+      ],
+      "rank": 2
+    },
+    "A2C": {
+      "algorithm": "A2C",
+      "in_dist_performance": 0.16499999999999998,
+      "ood_avg_performance": 0.15333333333333332,
+      "ood_std": 0.027788886667555107,
+      "adaptability_score": 0.9292872972487036,
+      "performance_drop": 0.011666666666666659,
+      "ood_performances": [
+        0.18,
+        0.11499999999999999,
+        0.16499999999999998
+      ],
+      "rank": 3
+    },
+    "SAC": {
+      "algorithm": "SAC",
+      "in_dist_performance": 0.8099999999999999,
+      "ood_avg_performance": 0.325,
+      "ood_std": 0.22105806175452336,
+      "adaptability_score": 0.40123407255052773,
+      "performance_drop": 0.48499999999999993,
+      "ood_performances": [
+        0.635,
+        0.135,
+        0.205
+      ],
+      "rank": 4
+    },
+    "TD3": {
+      "algorithm": "TD3",
+      "in_dist_performance": 0.155,
+      "ood_avg_performance": 0.435,
+      "ood_std": 0.2676129045219357,
+      "adaptability_score": 2.806433506880601,
+      "performance_drop": -0.28,
+      "ood_performances": [
+        0.755,
+        0.1,
+        0.45
+      ],
+      "rank": 1
+    }
+  },
+  "ranking": [
+    {
+      "algorithm": "TD3",
+      "in_dist_performance": 0.155,
+      "ood_avg_performance": 0.435,
+      "ood_std": 0.2676129045219357,
+      "adaptability_score": 2.806433506880601,
+      "performance_drop": -0.28,
+      "ood_performances": [
+        0.755,
+        0.1,
+        0.45
+      ],
+      "rank": 1
+    },
+    {
+      "algorithm": "PPO",
+      "in_dist_performance": 0.35,
+      "ood_avg_performance": 0.44333333333333336,
+      "ood_std": 0.19690663326110225,
+      "adaptability_score": 1.2666630476293879,
+      "performance_drop": -0.09333333333333338,
+      "ood_performances": [
+        0.22999999999999998,
+        0.395,
+        0.705
+      ],
+      "rank": 2
+    },
+    {
+      "algorithm": "A2C",
+      "in_dist_performance": 0.16499999999999998,
+      "ood_avg_performance": 0.15333333333333332,
+      "ood_std": 0.027788886667555107,
+      "adaptability_score": 0.9292872972487036,
+      "performance_drop": 0.011666666666666659,
+      "ood_performances": [
+        0.18,
+        0.11499999999999999,
+        0.16499999999999998
+      ],
+      "rank": 3
+    },
+    {
+      "algorithm": "SAC",
+      "in_dist_performance": 0.8099999999999999,
+      "ood_avg_performance": 0.325,
+      "ood_std": 0.22105806175452336,
+      "adaptability_score": 0.40123407255052773,
+      "performance_drop": 0.48499999999999993,
+      "ood_performances": [
+        0.635,
+        0.135,
+        0.205
+      ],
+      "rank": 4
+    }
+  ]
+}

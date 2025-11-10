@@ -1,0 +1,20 @@
+{
+  "algorithm": "PPO",
+  "train_side": "prey",
+  "opponent": "RANDOM",
+  "env_config": "waterworld_fast",
+  "total_timesteps": 50000,
+  "eval_freq": 10000,
+  "eval_episodes": 20,
+  "timestamp": "20251015_040206",
+  "model_path": "validation_outputs/PPO_prey_vs_RANDOM_20251015_040206.zip",
+  "tensorboard_log": "validation_outputs/tensorboard_logs/PPO_prey_20251015_040206",
+  "final_metrics": {
+    "episode_return_mean": 22.971752166748047,
+    "episode_return_std": 19.58655548095703,
+    "episode_return_max": 60.8165283203125,
+    "episode_return_min": -1.8442909717559814,
+    "episode_length_mean": 501.0,
+    "n_episodes": 20
+  }
+}

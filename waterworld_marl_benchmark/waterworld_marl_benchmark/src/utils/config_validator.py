@@ -44,7 +44,10 @@ class ConfigValidator:
         
         # 检查训练步数
         min_timesteps = rules.get("min_timesteps", 500000)
-        if config.get("total_timesteps", 0) < min_timesteps:
+        train_algo = config.get("train_algo", "").upper()  # ✅ 获取算法名称
+        
+        # ✅ RANDOM 算法豁免最小步数限制（因为它不需要训练，只是记录基线）
+        if train_algo != "RANDOM" and config.get("total_timesteps", 0) < min_timesteps:
             self.errors.append(
                 f"⚠️  生产模式训练步数过低: {config['total_timesteps']} "
                 f"(建议至少 {min_timesteps} 步)"
@@ -67,7 +70,6 @@ class ConfigValidator:
             self.warnings.append(
                 "⚠️  生产模式未启用模型保存，这可能不是你想要的！"
             )
-    
     def _validate_debug_mode(self, config: Dict, rules: Dict):
         """验证调试模式"""
         

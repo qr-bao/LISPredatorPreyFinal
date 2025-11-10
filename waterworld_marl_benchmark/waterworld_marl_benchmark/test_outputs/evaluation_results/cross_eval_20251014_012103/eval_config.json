@@ -1,0 +1,28 @@
+{
+  "mode": "test",
+  "algorithms": [
+    "PPO",
+    "A2C",
+    "SAC",
+    "TD3",
+    "RANDOM"
+  ],
+  "n_episodes": 20,
+  "timestamp": "20251014_012103",
+  "model_paths": {
+    "predators": {
+      "PPO": "outputs/saved_models/stage1.3_coevolution/Gen_16/PPO_predator_v16_vs_MIX_prey_pool_v1_20251014_011622.zip",
+      "A2C": "outputs/saved_models/stage1.3_coevolution/Gen_16/A2C_predator_v16_vs_MIX_prey_pool_v1_20251014_011930.zip",
+      "SAC": "outputs/saved_models/stage1.3_coevolution/Gen_14/SAC_predator_v14_vs_MIX_prey_pool_v1_20251014_005002.zip",
+      "TD3": "outputs/saved_models/stage1.3_coevolution/Gen_14/TD3_predator_v14_vs_MIX_prey_pool_v1_20251014_005307.zip",
+      "RANDOM": null
+    },
+    "preys": {
+      "PPO": "outputs/saved_models/stage1.3_coevolution/Gen_15/PPO_prey_v15_vs_MIX_predator_pool_v1_20251014_010005.zip",
+      "A2C": "outputs/saved_models/stage1.3_coevolution/Gen_15/A2C_prey_v15_vs_MIX_predator_pool_v1_20251014_010308.zip",
+      "SAC": "outputs/saved_models/stage1.3_coevolution/Gen_15/SAC_prey_v15_vs_MIX_predator_pool_v1_20251014_010609.zip",
+      "TD3": "outputs/saved_models/stage1.3_coevolution/Gen_15/TD3_prey_v15_vs_MIX_predator_pool_v1_20251014_010907.zip",
+      "RANDOM": null
+    }
+  }
+}

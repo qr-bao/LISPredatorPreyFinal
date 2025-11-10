@@ -6,9 +6,9 @@
       "name": "PPO_prey_v19",
       "path": "PPO_prey_v19.zip",
       "algorithm": "PPO",
-      "training_steps": 500,
+      "training_steps": 1000000,
       "trained_against": "MIX_predator_pool_v1",
-      "added_at": "2025-10-14T02:06:13.857053",
+      "added_at": "2025-10-25T06:37:26.799883",
       "eval_metrics": {}
     },
     {
@@ -24,9 +24,9 @@
       "name": "SAC_prey_v19",
       "path": "SAC_prey_v19.zip",
       "algorithm": "SAC",
-      "training_steps": 500,
+      "training_steps": 1000000,
       "trained_against": "MIX_predator_pool_v1",
-      "added_at": "2025-10-14T02:12:32.516821",
+      "added_at": "2025-10-25T13:21:01.862755",
       "eval_metrics": {}
     },
     {

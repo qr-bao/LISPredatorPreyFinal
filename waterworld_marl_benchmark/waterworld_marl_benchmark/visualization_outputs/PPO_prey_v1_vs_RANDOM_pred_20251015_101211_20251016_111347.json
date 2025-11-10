@@ -1,0 +1,20 @@
+{
+  "model_path": "outputs/saved_models/stage1.1_prey_warmup/PPO_prey_v1_vs_RANDOM_pred_20251015_101211.zip",
+  "train_side": "prey",
+  "opponent_algo": "RANDOM",
+  "env_config": "waterworld_standard",
+  "n_episodes": 1,
+  "fps": 30,
+  "episode_stats": [
+    {
+      "episode": 1,
+      "steps": 500,
+      "total_reward": 92.01288515592859,
+      "avg_reward_per_step": 0.18402577031185718,
+      "frames": 500
+    }
+  ],
+  "total_frames": 500,
+  "video_path": "visualization_outputs/PPO_prey_v1_vs_RANDOM_pred_20251015_101211_20251016_111347.mp4",
+  "method": "ffmpeg"
+}

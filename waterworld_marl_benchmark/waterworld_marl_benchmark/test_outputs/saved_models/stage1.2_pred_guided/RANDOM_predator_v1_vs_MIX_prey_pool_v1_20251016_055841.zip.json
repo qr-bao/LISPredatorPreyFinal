@@ -1,0 +1,13 @@
+{
+  "algorithm": "RANDOM",
+  "note": "Random baseline - no parameters to save",
+  "config": {
+    "algorithm": {
+      "name": "RANDOM",
+      "class": "custom"
+    },
+    "hyperparameters": {},
+    "device": "cpu",
+    "seed": null
+  }
+}

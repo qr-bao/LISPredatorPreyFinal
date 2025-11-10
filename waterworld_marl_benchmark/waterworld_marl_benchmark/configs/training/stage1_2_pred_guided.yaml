@@ -21,8 +21,8 @@ opponent:
   type: "mixed_pool"                 # 混合池模式
   pool_path: "outputs/fixed_pools/prey_pool_v1"
   mix_strategy:
-    fixed_ratio: 0.7                 # 70%从固定池
-    random_ratio: 0.3                # 30%用RANDOM
+    fixed_ratio: 0.0                 # 70%从固定池
+    random_ratio: 1.0                # 30%用RANDOM
   sampling: "uniform"                # uniform / weighted（按性能加权）
   freeze: true
 

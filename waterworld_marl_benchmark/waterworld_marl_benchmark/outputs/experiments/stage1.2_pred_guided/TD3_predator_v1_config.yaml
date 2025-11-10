@@ -41,28 +41,28 @@ config:
       - 2
       type: Box
     environment:
-      evader_speed: 0.01
-      local_ratio: 0.5
+      evader_speed: 0.1
+      local_ratio: 1.0
       max_cycles: 500
       n_evaders: 90
       n_obstacles: 2
       n_poisons: 10
-      n_predators: 5
-      n_preys: 10
+      n_predators: 3
+      n_preys: 3
       name: waterworld_v4
       obstacle_coord:
       - - 0.2
         - 0.2
       - - 0.8
         - 0.2
-      poison_speed: 0.01
-      predator_speed: 0.06
-      prey_speed: 0.001
+      poison_speed: 0.1
+      predator_speed: 0.2
+      prey_speed: 0.2
       render_mode: null
-      sensor_range: 0.8
+      sensor_range: 0.3
       static_food: true
       static_poison: true
-      thrust_penalty: 0.0
+      thrust_penalty: -0.1
     observation_space:
       dtype: float32
       shape:
@@ -71,22 +71,14 @@ config:
   experiment_name: TD3_predator_guided
   generation: 1
   mode_config:
-    auto_cleanup: false
-    checkpoint_freq: 500
-    clear_on_start: true
-    deterministic_eval: true
-    eval_freq: 500
-    filename_prefix: TEST_
+    checkpoint_freq: 100000
+    eval_freq: 100000
     log_level: INFO
-    n_envs: 4
-    n_eval_episodes: 2
-    output_base_dir: test_outputs
-    require_confirmation: false
+    n_envs: 8
+    n_eval_episodes: 20
     save_checkpoints: true
-    save_final_model: true
-    seed: 42
     tensorboard_enabled: true
-    total_timesteps: 500
+    total_timesteps: 1000000
     verbose: 1
   notes: ''
   opponent_config:
@@ -97,23 +89,23 @@ config:
     pool_path: outputs/fixed_pools/prey_pool_v1
     side: prey
     type: mixed_pool
-  run_mode: test
+  run_mode: prod
   seed: null
   stage_name: stage1.2_pred_guided
   train_algo: TD3
   train_side: predator
   training_config:
     check_freeze: false
-    checkpoint_freq: 500
+    checkpoint_freq: 100000
     deterministic_eval: true
-    eval_freq: 500
-    n_envs: 4
-    n_eval_episodes: 2
+    eval_freq: 100000
+    n_envs: 8
+    n_eval_episodes: 20
     save_checkpoints: true
     save_final_model: true
     show_progress: true
     tensorboard_enabled: true
-    total_timesteps: 500
+    total_timesteps: 1000000
     verbose: 1
   version: v1
-timestamp: '2025-10-13T21:09:25.024869'
+timestamp: '2025-10-16T04:25:19.872853'

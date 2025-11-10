@@ -1,0 +1,28 @@
+{
+  "experiment_name": "RANDOM_predator_guided",
+  "stage_name": "stage1.2_pred_guided",
+  "train_side": "predator",
+  "train_algo": "RANDOM",
+  "version": "v1",
+  "generation": 1,
+  "run_mode": "test",
+  "opponent": "MIX_prey_pool_v1",
+  "training_config": {
+    "total_timesteps": 500,
+    "n_envs": 4,
+    "eval_freq": 5000,
+    "checkpoint_freq": 5000,
+    "n_eval_episodes": 5,
+    "save_checkpoints": true,
+    "save_final_model": true,
+    "tensorboard_enabled": true,
+    "verbose": 1,
+    "deterministic_eval": true,
+    "show_progress": true,
+    "check_freeze": false
+  },
+  "training_time_seconds": 6.104933500289917,
+  "final_model_path": "test_outputs/saved_models/stage1.2_pred_guided/RANDOM_predator_v1_vs_MIX_prey_pool_v1_20251016_063944.zip",
+  "notes": "",
+  "saved_at": "2025-10-16T06:39:44.684061"
+}

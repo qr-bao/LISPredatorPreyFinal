@@ -147,12 +147,10 @@ class MultiAgentTrainer:
         if not validator.validate_run_mode(run_mode, full_config):
             validator.print_results()
             raise ValueError("配置验证失败")
-        # test 模式不需要确认
-        if run_mode not in ['debug', 'test']:  # ✅ 添加 'test'
-            if not validator.require_confirmation():
-                raise KeyboardInterrupt("用户取消训练")
-        if not validator.require_confirmation():
-            raise KeyboardInterrupt("用户取消训练")
+        # # ✅ 修复：只在非 debug/test 模式下需要确认
+        # if run_mode not in ['debug', 'test']:
+        #     if not validator.require_confirmation():
+        #         raise KeyboardInterrupt("用户取消训练")
         
         # =====================================================================
         # 4. 路径管理
