@@ -1,0 +1,25 @@
+{
+  "mode": "prod",
+  "algorithms": [
+    "PPO",
+    "SAC",
+    "TD3",
+    "RANDOM"
+  ],
+  "n_episodes": 50,
+  "timestamp": "20251112_033644",
+  "model_paths": {
+    "predators": {
+      "PPO": "outputs/saved_models/stage1.3_coevolution/Gen_18/PPO_predator_v18_vs_MIX_prey_pool_v1_20251024_195008.zip",
+      "SAC": "outputs/saved_models/stage1.3_coevolution/Gen_18/SAC_predator_v18_vs_MIX_prey_pool_v1_20251025_015511.zip",
+      "TD3": "outputs/saved_models/stage1.3_coevolution/Gen_18/TD3_predator_v18_vs_MIX_prey_pool_v1_20251025_044755.zip",
+      "RANDOM": null
+    },
+    "preys": {
+      "PPO": "outputs/saved_models/stage1.3_coevolution/Gen_19/PPO_prey_v19_vs_MIX_predator_pool_v1_20251025_063726.zip",
+      "SAC": "outputs/saved_models/stage1.3_coevolution/Gen_19/SAC_prey_v19_vs_MIX_predator_pool_v1_20251025_132101.zip",
+      "TD3": "outputs/saved_models/stage1.3_coevolution/Gen_17/TD3_prey_v17_vs_MIX_predator_pool_v1_20251024_180754.zip",
+      "RANDOM": null
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "model_path": "outputs/saved_models/stage1.2_pred_guided/PPO_predator_v1_vs_MIX_prey_pool_v1_20251015_211516.zip",
+  "train_side": "predator",
+  "opponent_algo": "RANDOM",
+  "env_config": "waterworld_standard",
+  "n_episodes": 1,
+  "fps": 30,
+  "episode_stats": [
+    {
+      "episode": 1,
+      "steps": 500,
+      "total_reward": -0.015615704905260316,
+      "avg_reward_per_step": -3.123140981052063e-05,
+      "frames": 500
+    }
+  ],
+  "total_frames": 500,
+  "video_path": "visualization_outputs/stage1_2_pred_PPO_vs_random.mp4",
+  "method": "ffmpeg"
+}

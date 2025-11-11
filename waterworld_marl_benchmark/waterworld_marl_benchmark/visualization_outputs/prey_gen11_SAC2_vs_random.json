@@ -1,0 +1,20 @@
+{
+  "model_path": "outputs/saved_models/stage1.3_coevolution/Gen_11/SAC_prey_v11_vs_MIX_predator_pool_v1_20251014_000057.zip",
+  "train_side": "predator",
+  "opponent_algo": "RANDOM",
+  "env_config": "waterworld_standard",
+  "n_episodes": 1,
+  "fps": 30,
+  "episode_stats": [
+    {
+      "episode": 1,
+      "steps": 500,
+      "total_reward": -6.56467539782016,
+      "avg_reward_per_step": -0.01312935079564032,
+      "frames": 500
+    }
+  ],
+  "total_frames": 500,
+  "video_path": "visualization_outputs/prey_gen11_SAC2_vs_random.mp4",
+  "method": "ffmpeg"
+}

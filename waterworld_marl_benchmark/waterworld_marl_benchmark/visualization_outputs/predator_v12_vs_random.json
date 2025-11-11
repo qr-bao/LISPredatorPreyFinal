@@ -1,0 +1,20 @@
+{
+  "model_path": "/home/shashank/Documents/baoqirui/code_renew_for_predator_prey/waterworld_marl_benchmark/waterworld_marl_benchmark/outputs/saved_models/stage1.3_coevolution/Gen_12/PPO_predator_v12_vs_MIX_prey_pool_v1_20251014_001107.zip",
+  "train_side": "predator",
+  "opponent_algo": "RANDOM",
+  "env_config": "waterworld_standard",
+  "n_episodes": 1,
+  "fps": 30,
+  "episode_stats": [
+    {
+      "episode": 1,
+      "steps": 500,
+      "total_reward": -0.8196575305640903,
+      "avg_reward_per_step": -0.0016393150611281806,
+      "frames": 500
+    }
+  ],
+  "total_frames": 500,
+  "video_path": "/home/shashank/Documents/baoqirui/code_renew_for_predator_prey/waterworld_marl_benchmark/waterworld_marl_benchmark/visualization_outputs/predator_v12_vs_random.mp4",
+  "method": "ffmpeg"
+}

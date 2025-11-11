@@ -1,0 +1,84 @@
+{
+  "scores": {
+    "PPO": {
+      "algorithm": "PPO",
+      "in_dist_performance": 0.834,
+      "ood_avg_performance": 0.377,
+      "ood_std": 0.09700000000000003,
+      "adaptability_score": 0.45203782729277303,
+      "performance_drop": 0.45699999999999996,
+      "ood_performances": [
+        0.47400000000000003,
+        0.27999999999999997
+      ],
+      "rank": 3
+    },
+    "SAC": {
+      "algorithm": "SAC",
+      "in_dist_performance": 0.41600000000000004,
+      "ood_avg_performance": 0.556,
+      "ood_std": 0.09200000000000003,
+      "adaptability_score": 1.3365352487133446,
+      "performance_drop": -0.14,
+      "ood_performances": [
+        0.648,
+        0.46399999999999997
+      ],
+      "rank": 2
+    },
+    "TD3": {
+      "algorithm": "TD3",
+      "in_dist_performance": 0.532,
+      "ood_avg_performance": 0.742,
+      "ood_std": 0.14600000000000007,
+      "adaptability_score": 1.3947342204243975,
+      "performance_drop": -0.20999999999999996,
+      "ood_performances": [
+        0.8880000000000001,
+        0.596
+      ],
+      "rank": 1
+    }
+  },
+  "ranking": [
+    {
+      "algorithm": "TD3",
+      "in_dist_performance": 0.532,
+      "ood_avg_performance": 0.742,
+      "ood_std": 0.14600000000000007,
+      "adaptability_score": 1.3947342204243975,
+      "performance_drop": -0.20999999999999996,
+      "ood_performances": [
+        0.8880000000000001,
+        0.596
+      ],
+      "rank": 1
+    },
+    {
+      "algorithm": "SAC",
+      "in_dist_performance": 0.41600000000000004,
+      "ood_avg_performance": 0.556,
+      "ood_std": 0.09200000000000003,
+      "adaptability_score": 1.3365352487133446,
+      "performance_drop": -0.14,
+      "ood_performances": [
+        0.648,
+        0.46399999999999997
+      ],
+      "rank": 2
+    },
+    {
+      "algorithm": "PPO",
+      "in_dist_performance": 0.834,
+      "ood_avg_performance": 0.377,
+      "ood_std": 0.09700000000000003,
+      "adaptability_score": 0.45203782729277303,
+      "performance_drop": 0.45699999999999996,
+      "ood_performances": [
+        0.47400000000000003,
+        0.27999999999999997
+      ],
+      "rank": 3
+    }
+  ]
+}

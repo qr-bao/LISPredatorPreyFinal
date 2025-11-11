@@ -1,0 +1,84 @@
+{
+  "scores": {
+    "PPO": {
+      "algorithm": "PPO",
+      "in_dist_performance": 0.8400000000000001,
+      "ood_avg_performance": 0.375,
+      "ood_std": 0.09900000000000003,
+      "adaptability_score": 0.446428039966619,
+      "performance_drop": 0.4650000000000001,
+      "ood_performances": [
+        0.47400000000000003,
+        0.27599999999999997
+      ],
+      "rank": 3
+    },
+    "SAC": {
+      "algorithm": "SAC",
+      "in_dist_performance": 0.41600000000000004,
+      "ood_avg_performance": 0.5509999999999999,
+      "ood_std": 0.08700000000000002,
+      "adaptability_score": 1.3245160468364257,
+      "performance_drop": -0.1349999999999999,
+      "ood_performances": [
+        0.638,
+        0.46399999999999997
+      ],
+      "rank": 2
+    },
+    "TD3": {
+      "algorithm": "TD3",
+      "in_dist_performance": 0.522,
+      "ood_avg_performance": 0.7409999999999999,
+      "ood_std": 0.14499999999999996,
+      "adaptability_score": 1.419537510464539,
+      "performance_drop": -0.21899999999999986,
+      "ood_performances": [
+        0.8859999999999999,
+        0.596
+      ],
+      "rank": 1
+    }
+  },
+  "ranking": [
+    {
+      "algorithm": "TD3",
+      "in_dist_performance": 0.522,
+      "ood_avg_performance": 0.7409999999999999,
+      "ood_std": 0.14499999999999996,
+      "adaptability_score": 1.419537510464539,
+      "performance_drop": -0.21899999999999986,
+      "ood_performances": [
+        0.8859999999999999,
+        0.596
+      ],
+      "rank": 1
+    },
+    {
+      "algorithm": "SAC",
+      "in_dist_performance": 0.41600000000000004,
+      "ood_avg_performance": 0.5509999999999999,
+      "ood_std": 0.08700000000000002,
+      "adaptability_score": 1.3245160468364257,
+      "performance_drop": -0.1349999999999999,
+      "ood_performances": [
+        0.638,
+        0.46399999999999997
+      ],
+      "rank": 2
+    },
+    {
+      "algorithm": "PPO",
+      "in_dist_performance": 0.8400000000000001,
+      "ood_avg_performance": 0.375,
+      "ood_std": 0.09900000000000003,
+      "adaptability_score": 0.446428039966619,
+      "performance_drop": 0.4650000000000001,
+      "ood_performances": [
+        0.47400000000000003,
+        0.27599999999999997
+      ],
+      "rank": 3
+    }
+  ]
+}

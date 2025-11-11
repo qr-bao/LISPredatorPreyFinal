@@ -1,0 +1,138 @@
+{
+  "PPO": {
+    "PPO": {
+      "catch_rate": 0.8400000000000001,
+      "survival_rate": 0.15999999999999992,
+      "pred_avg_reward": 0.013663999999999999,
+      "prey_avg_reward": 0.05857684913946733,
+      "balance_score": 0.31999999999999984,
+      "is_ood": false
+    },
+    "SAC": {
+      "catch_rate": 0.47400000000000003,
+      "survival_rate": 0.526,
+      "pred_avg_reward": 0.00768,
+      "prey_avg_reward": 0.08982044434863448,
+      "balance_score": 0.9480000000000001,
+      "is_ood": true
+    },
+    "TD3": {
+      "catch_rate": 0.27599999999999997,
+      "survival_rate": 0.724,
+      "pred_avg_reward": 0.0044480000000000006,
+      "prey_avg_reward": 0.0825846642345403,
+      "balance_score": 0.5519999999999999,
+      "is_ood": true
+    },
+    "RANDOM": {
+      "catch_rate": 0.786,
+      "survival_rate": 0.21399999999999997,
+      "pred_avg_reward": 0.012543999999999998,
+      "prey_avg_reward": 0.02121169425292775,
+      "balance_score": 0.42799999999999994,
+      "is_ood": false
+    }
+  },
+  "SAC": {
+    "PPO": {
+      "catch_rate": 0.638,
+      "survival_rate": 0.362,
+      "pred_avg_reward": 0.009951999999999999,
+      "prey_avg_reward": 0.05428318169816688,
+      "balance_score": 0.724,
+      "is_ood": true
+    },
+    "SAC": {
+      "catch_rate": 0.41600000000000004,
+      "survival_rate": 0.584,
+      "pred_avg_reward": 0.0066560000000000005,
+      "prey_avg_reward": 0.10520932476050898,
+      "balance_score": 0.8320000000000001,
+      "is_ood": false
+    },
+    "TD3": {
+      "catch_rate": 0.46399999999999997,
+      "survival_rate": 0.536,
+      "pred_avg_reward": 0.007488,
+      "prey_avg_reward": 0.08362535023532108,
+      "balance_score": 0.9279999999999999,
+      "is_ood": true
+    },
+    "RANDOM": {
+      "catch_rate": 0.63,
+      "survival_rate": 0.37,
+      "pred_avg_reward": 0.010080000000000002,
+      "prey_avg_reward": 0.018950696538144348,
+      "balance_score": 0.74,
+      "is_ood": false
+    }
+  },
+  "TD3": {
+    "PPO": {
+      "catch_rate": 0.8859999999999999,
+      "survival_rate": 0.1140000000000001,
+      "pred_avg_reward": 0.014144,
+      "prey_avg_reward": 0.03578454961758509,
+      "balance_score": 0.2280000000000002,
+      "is_ood": true
+    },
+    "SAC": {
+      "catch_rate": 0.596,
+      "survival_rate": 0.404,
+      "pred_avg_reward": 0.009536,
+      "prey_avg_reward": 0.07611766890686064,
+      "balance_score": 0.808,
+      "is_ood": true
+    },
+    "TD3": {
+      "catch_rate": 0.522,
+      "survival_rate": 0.478,
+      "pred_avg_reward": 0.008352,
+      "prey_avg_reward": 0.07797370649263115,
+      "balance_score": 0.956,
+      "is_ood": false
+    },
+    "RANDOM": {
+      "catch_rate": 0.844,
+      "survival_rate": 0.15600000000000003,
+      "pred_avg_reward": 0.013375999999999999,
+      "prey_avg_reward": 0.015657914369562567,
+      "balance_score": 0.31200000000000006,
+      "is_ood": false
+    }
+  },
+  "RANDOM": {
+    "PPO": {
+      "catch_rate": 0.9179999999999999,
+      "survival_rate": 0.08200000000000007,
+      "pred_avg_reward": 0.014527999999999996,
+      "prey_avg_reward": 0.049269158940888805,
+      "balance_score": 0.16400000000000015,
+      "is_ood": true
+    },
+    "SAC": {
+      "catch_rate": 0.22599999999999998,
+      "survival_rate": 0.774,
+      "pred_avg_reward": 0.0036160000000000003,
+      "prey_avg_reward": 0.09462254632049202,
+      "balance_score": 0.45199999999999996,
+      "is_ood": true
+    },
+    "TD3": {
+      "catch_rate": 0.22400000000000003,
+      "survival_rate": 0.776,
+      "pred_avg_reward": 0.0035840000000000004,
+      "prey_avg_reward": 0.08148404168618649,
+      "balance_score": 0.44800000000000006,
+      "is_ood": true
+    },
+    "RANDOM": {
+      "catch_rate": 0.682,
+      "survival_rate": 0.31799999999999995,
+      "pred_avg_reward": 0.010848,
+      "prey_avg_reward": 0.03250130148001149,
+      "balance_score": 0.6359999999999999,
+      "is_ood": false
+    }
+  }
+}
